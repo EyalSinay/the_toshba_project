@@ -145,6 +145,13 @@ function collectLeaves(node, enParts, heParts, out) {
     });
   } else if (node.nodeType === "SchemaNode" && Array.isArray(node.nodes)) {
     for (const child of node.nodes) {
+      // A "default" child (e.g. the simanim of "Tur, Orach Chayim", next to
+      // its "Introduction") has no title of its own: Sefaria addresses it by
+      // the parent's ref, so its title adds no part.
+      if (child.default) {
+        collectLeaves(child, enParts, heParts, out);
+        continue;
+      }
       collectLeaves(
         child,
         [...enParts, child.title],
