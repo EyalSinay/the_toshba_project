@@ -19,7 +19,7 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   if (!found) return null;
   // Linking a Google account removes the password. A session opened with that
   // password ends with it.
-  if (session.provider === 'credentials' && !found.hasPassword) return null;
+  if (session.provider !== 'google' && !found.hasPassword) return null;
   return found.user;
 });
 

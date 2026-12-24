@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAutoSave } from '@/ui/hooks/use-auto-save';
 import { useBeforeUnload } from '@/ui/hooks/use-before-unload';
 import { useDocumentEditor } from '@/ui/hooks/use-document-editor';
@@ -29,11 +30,14 @@ export function OpinionEditor({
   isPublished,
   articlePath,
 }: OpinionEditorProps) {
+  const router = useRouter();
   const url = `/api/opinions/${responseId}`;
   const document = useDocumentEditor({ initialContent, onChange: () => touch() });
   const { status, error, touch, flush, discard, isUnsaved, isStuck } = useAutoSave({
     save: () =>
       api(url, { method: 'PATCH', body: { content: document.content, published: false } }),
+    // Pages the browser keeps for the Back button still show the text from before.
+    onLeave: () => router.refresh(),
   });
   useBeforeUnload(isUnsaved, isStuck);
 

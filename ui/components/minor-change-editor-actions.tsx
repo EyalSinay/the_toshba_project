@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAction } from '@/ui/hooks/use-action';
 import { api, ApiRequestError } from '@/ui/lib/api';
@@ -90,9 +91,10 @@ export function MinorChangeEditorActions({
         >
           {pending ? 'שולח…' : request ? 'עדכון הבקשה' : 'שליחת הבקשה'}
         </button>
-        <button type="button" className="btn btn-secondary" onClick={leave} disabled={pending}>
+        {/* A link, so that leaving with unsent changes asks first. */}
+        <Link href={viewPath} className="btn btn-secondary">
           ביטול
-        </button>
+        </Link>
         {request && (
           <button
             type="button"

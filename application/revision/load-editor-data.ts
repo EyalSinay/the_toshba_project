@@ -36,6 +36,7 @@ export async function loadEditorData(revisionId: string, viewer: DomainUser, mod
       status: revision.status,
       article: revision.article && { slug: revision.article.slug },
     },
+    isAuthor: isOwner,
     title: request?.title ?? revision.title,
     content,
     /** Entries that are attached to the revision without being in its text. */

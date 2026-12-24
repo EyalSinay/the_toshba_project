@@ -1,4 +1,5 @@
 import { badRequest, notFound } from '@/domain/errors';
+import { Prisma } from './generated/prisma/client';
 import { db, withTransaction } from './prisma';
 
 interface SnapshotEntry {
@@ -141,6 +142,23 @@ function rewriteContentMarks(
   return { changed: false, value: node };
 }
 
+/**
+ * Rows whose JSON column holds the id as a value. Only these are loaded and
+ * rewritten; whether the id really names the merged entity is checked there.
+ */
+async function findIdsMentioning(
+  entityId: string,
+  table: 'ArticleSnapshot' | 'ArticleRevision' | 'MinorChangeRequest' | 'OpinionResponse',
+  ...columns: Array<MergeKindConfig['snapshotField'] | 'content' | 'snapshotData'>
+): Promise<string[]> {
+  const mentions = columns.map(
+    (column) => Prisma.sql`position(${`"${entityId}"`} in ${Prisma.raw(`"${column}"`)}::text) > 0`,
+  );
+  const rows = await db().$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM ${Prisma.raw(`"${table}"`)} WHERE ${Prisma.join(mentions, ' OR ')}`;
+  return rows.map((row) => row.id);
+}
+
 async function mergeEntity(
   cfg: MergeKindConfig,
   input: MergeEntityInput,
@@ -160,10 +178,10 @@ async function mergeEntity(
     const victim = await cfg.loadById(input.victimId);
     if (!victim) throw notFound('הפריט למיזוג לא נמצא');
 
-    // NOTE: in-memory scan over all snapshots/revisions inside the transaction.
-    // Acceptable while content volume is small. Future optimization: filter by
-    // JSONB containment (`@>`) via raw SQL once snapshot count grows.
     const snapshots = await db().articleSnapshot.findMany({
+      where: {
+        id: { in: await findIdsMentioning(victim.id, 'ArticleSnapshot', cfg.snapshotField) },
+      },
       select: { id: true, [cfg.snapshotField]: true },
     });
 
@@ -180,6 +198,7 @@ async function mergeEntity(
     }
 
     const revisions = await db().articleRevision.findMany({
+      where: { id: { in: await findIdsMentioning(victim.id, 'ArticleRevision', 'content') } },
       select: { id: true, content: true },
     });
 
@@ -197,7 +216,12 @@ async function mergeEntity(
     // A pending minor change is copied into its revision on approval, so it
     // must not bring the deleted entity back.
     const requests = await db().minorChangeRequest.findMany({
-      where: { status: 'Pending' },
+      where: {
+        status: 'Pending',
+        id: {
+          in: await findIdsMentioning(victim.id, 'MinorChangeRequest', 'content', 'snapshotData'),
+        },
+      },
       select: { id: true, content: true, snapshotData: true },
     });
     for (const request of requests) {
@@ -216,7 +240,10 @@ async function mergeEntity(
       });
     }
 
-    const opinions = await db().opinionResponse.findMany({ select: { id: true, content: true } });
+    const opinions = await db().opinionResponse.findMany({
+      where: { id: { in: await findIdsMentioning(victim.id, 'OpinionResponse', 'content') } },
+      select: { id: true, content: true },
+    });
     for (const opinion of opinions) {
       const { changed, value } = rewriteContentMarks(opinion.content, cfg, input.victimId, winner);
       if (!changed) continue;

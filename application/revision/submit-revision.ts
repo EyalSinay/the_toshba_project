@@ -3,7 +3,7 @@ import { canContribute } from '@/domain/permissions/rules';
 import { validateTransition } from '@/domain/revision/state-machine';
 import { assertAllowed, type DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
-import { lockRevision } from '@/db/locks';
+import { lockRevisionAndArticle } from '@/db/locks';
 import { withTransaction } from '@/db/prisma';
 import { updateRevisionStatus } from '@/db/revision-repository';
 import { assertRevisionVisible, loadRevision } from './_load-revision';
@@ -17,7 +17,7 @@ export async function submitRevision({ user, revisionId }: SubmitRevisionInput):
   assertAllowed(canContribute(user.status));
 
   await withTransaction(async () => {
-    await lockRevision(revisionId);
+    await lockRevisionAndArticle(revisionId);
     const revision = await loadRevision(revisionId);
     assertRevisionVisible(revision, user.id);
     if (revision.createdByUserId !== user.id) {

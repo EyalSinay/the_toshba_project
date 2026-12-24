@@ -8,6 +8,7 @@ import {
   canApproveRevision,
   canContribute,
 } from '@/domain/permissions/rules';
+import { textVersion } from '@/domain/revision/text-version';
 import type { SessionUser } from '@/lib/auth-utils';
 import { SYSTEM_CONFIG } from '@/lib/config';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
@@ -33,6 +34,7 @@ export function PendingRevisionPanel({ revision, viewer }: PanelProps) {
           <ReviewActions
             itemUrl={`/api/revisions/${revision.id}`}
             itemLabel="הגרסה"
+            version={textVersion(revision)}
             approvalNote="הגרסה תהפוך לגרסה הרשמית של המאמר, והצעות ממתינות אחרות למאמר הזה יידחו."
             requireReason={viewer.role === 'Senior'}
           />
@@ -59,7 +61,11 @@ async function Agreements({ revision, viewer }: PanelProps) {
           <ActionButton
             label="הסכמה"
             className="btn btn-success btn-sm"
-            request={{ url: `/api/revisions/${revision.id}/agree`, method: 'POST' }}
+            request={{
+              url: `/api/revisions/${revision.id}/agree`,
+              method: 'POST',
+              body: { version: textVersion(revision) },
+            }}
           />
         )}
         {hasAgreed && <p className="text-sm text-green-800">הסכמת לגרסה הזאת ✓</p>}
@@ -104,6 +110,7 @@ async function MinorChanges({ revision, viewer }: { revision: DbRevision; viewer
               <ReviewActions
                 itemUrl={`/api/revisions/${revision.id}/minor-change/${request.id}`}
                 itemLabel="השינוי המינורי"
+                version={textVersion(request, revision)}
                 approvalNote="השינויים יוחלו על הגרסה, וההסכמות יישמרו."
               />
             </div>

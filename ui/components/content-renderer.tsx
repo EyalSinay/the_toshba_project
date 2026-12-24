@@ -23,12 +23,16 @@ export function ContentRenderer({
   className = '',
 }: ContentRendererProps) {
   const document = toDocument(content);
-  const editor = useEditor({
-    extensions: documentExtensions,
-    content: document,
-    editable: false,
-    immediatelyRender: false,
-  });
+  const editor = useEditor(
+    {
+      extensions: documentExtensions,
+      content: document,
+      editable: false,
+      immediatelyRender: false,
+    },
+    // The editor reads its content once, so another content needs another editor.
+    [JSON.stringify(document)],
+  );
 
   if (!document) {
     return <p className="text-gray-600">(אין תוכן)</p>;

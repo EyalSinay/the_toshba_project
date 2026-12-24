@@ -6,6 +6,8 @@ export const idSchema = z.string().min(1).max(200);
 export const userStatusSchema = z.enum(['PendingVerification', 'VerifiedUser']);
 export const userRoleSchema = z.enum(['User', 'Moderator', 'Senior', 'Admin']);
 
+/** `version`: the text the user saw, as `textVersion` names it. */
+export const textDecisionSchema = z.object({ version: z.iso.datetime().optional() });
 export const rejectionSchema = z.object({ note: noteSchema.optional() });
 export const mergeSchema = z.object({ victimId: idSchema, winnerId: idSchema });
 export const tagTextSchema = z.object({

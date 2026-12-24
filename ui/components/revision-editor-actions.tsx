@@ -38,7 +38,9 @@ export function RevisionEditorActions({
       await api(`/api/revisions/${revisionId}/submit`, { method: 'POST' });
     });
     close();
-    if (submitted) router.push(viewPath);
+    if (!submitted) return;
+    router.push(viewPath);
+    router.refresh();
   }
 
   async function remove() {
@@ -47,6 +49,7 @@ export function RevisionEditorActions({
     if (!removed) return;
     onDelete();
     router.push(afterDeletePath);
+    router.refresh();
   }
 
   return (

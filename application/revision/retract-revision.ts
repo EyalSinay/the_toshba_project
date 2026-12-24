@@ -3,7 +3,7 @@ import { validateTransition } from '@/domain/revision/state-machine';
 import { assertAllowed, type DomainUser } from '@/domain/types';
 import { deleteAgreementsByRevision } from '@/db/agreement-repository';
 import { createAuditLog } from '@/db/audit-log-repository';
-import { lockRevision } from '@/db/locks';
+import { lockRevisionAndArticle } from '@/db/locks';
 import {
   deleteMinorChangeRequest,
   findPendingRequestByRevision,
@@ -19,7 +19,7 @@ export interface RetractRevisionInput {
 
 export async function retractRevision({ user, revisionId }: RetractRevisionInput): Promise<void> {
   await withTransaction(async () => {
-    await lockRevision(revisionId);
+    await lockRevisionAndArticle(revisionId);
     const revision = await loadRevision(revisionId);
     assertRevisionVisible(revision, user.id);
     if (revision.createdByUserId !== user.id) {

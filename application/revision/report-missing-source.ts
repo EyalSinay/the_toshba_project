@@ -1,8 +1,8 @@
-import { forbidden } from '@/domain/errors';
+import { canRequestMinorChange } from '@/domain/minor-change/rules';
 import { canContribute } from '@/domain/permissions/rules';
 import { assertAllowed, type DomainUser } from '@/domain/types';
 import { createMissingSource } from '@/db/missing-source-repository';
-import { assertRevisionVisible, loadRevision } from './_load-revision';
+import { assertRevisionVisible, loadRevision, toDomainRevision } from './_load-revision';
 
 export interface ReportMissingSourceInput {
   user: DomainUser;
@@ -11,7 +11,7 @@ export interface ReportMissingSourceInput {
   text: string;
 }
 
-/** Records a source the author cites that the sources list doesn't have. */
+/** Records a source that the text cites and the sources list doesn't have. */
 export async function reportMissingSource({
   user,
   revisionId,
@@ -21,6 +21,9 @@ export async function reportMissingSource({
   assertAllowed(canContribute(user.status));
   const revision = await loadRevision(revisionId);
   assertRevisionVisible(revision, user.id);
-  if (revision.createdByUserId !== user.id) throw forbidden();
+  // Whoever may propose a minor change to the text may also cite in it.
+  if (revision.createdByUserId !== user.id) {
+    assertAllowed(canRequestMinorChange(user, toDomainRevision(revision)));
+  }
   return createMissingSource({ revisionId, citationNumber, text, createdByUserId: user.id });
 }

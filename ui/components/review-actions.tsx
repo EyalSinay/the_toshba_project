@@ -14,6 +14,8 @@ interface ReviewActionsProps {
   itemUrl: string;
   /** The reviewed item, as it reads after "אישור": "תמונה". */
   itemLabel: string;
+  /** The text on the page; approving is refused if it has changed since. */
+  version?: string;
   /** What approving does, shown before it is confirmed. */
   approvalNote?: string;
   /** Refuses a rejection without a reason. */
@@ -24,6 +26,7 @@ interface ReviewActionsProps {
 export function ReviewActions({
   itemUrl,
   itemLabel,
+  version,
   approvalNote = 'האישור נכנס לתוקף מיד.',
   requireReason = false,
 }: ReviewActionsProps) {
@@ -38,7 +41,7 @@ export function ReviewActions({
       setError('יש לכתוב את סיבת הדחייה');
       return;
     }
-    const body = decision === 'reject' && note.trim() ? { note: note.trim() } : {};
+    const body = decision === 'approve' ? { version } : { note: note.trim() || undefined };
     const succeeded = await run(() => api(`${itemUrl}/${decision}`, { method: 'POST', body }));
     if (!succeeded) return;
     setDecision(null);

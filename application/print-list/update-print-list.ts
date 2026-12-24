@@ -1,5 +1,6 @@
+import { canContribute } from '@/domain/permissions/rules';
 import type { PrintListSettings } from '@/domain/print-list/settings';
-import type { DomainUser } from '@/domain/types';
+import { assertAllowed, type DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
 import { updatePrintListSettings, type DbPrintList } from '@/db/print-list-repository';
 import { withTransaction } from '@/db/prisma';
@@ -16,6 +17,7 @@ export async function updatePrintList({
   printListId,
   settings,
 }: UpdatePrintListInput): Promise<DbPrintList> {
+  assertAllowed(canContribute(user.status));
   return withTransaction(async () => {
     await loadOwnPrintList(printListId, user.id);
     const updated = await updatePrintListSettings(printListId, settings);

@@ -58,7 +58,9 @@ export const documentSchema = z.unknown().superRefine((value, context) => {
 const MAX_ENTRIES = 5_000;
 const idSchema = z.string().min(1).max(200);
 const textSchema = z.string().max(1_000);
-const indexSchema = z.number().int().min(0);
+/** The largest value a database integer holds. */
+const MAX_INTEGER = 2_147_483_647;
+const indexSchema = z.number().int().min(0).max(MAX_INTEGER);
 
 const tagSchema = z.object({ id: idSchema, text: textSchema });
 const sourceSchema = z.object({

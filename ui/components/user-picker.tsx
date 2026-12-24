@@ -44,6 +44,8 @@ export function UserPicker({
     enabled: open,
     placeholderData: keepPreviousData,
   });
+  /** The list still belongs to what was typed before. */
+  const isOutdated = isFetching || search.trim() !== term;
   const options = data.filter((user) => !excludeIds.has(user.id));
 
   function select(user: UserOption) {
@@ -63,7 +65,7 @@ export function UserPicker({
     if (event.key === 'Enter') {
       event.preventDefault();
       const active = options[activeIndex];
-      if (active) select(active);
+      if (active && !isOutdated) select(active);
     }
   }
 
@@ -119,7 +121,7 @@ export function UserPicker({
           ))}
           {options.length === 0 && (
             <li className="px-3 py-2 text-sm text-gray-600">
-              {isFetching ? 'מחפש…' : 'לא נמצאו משתמשים'}
+              {isOutdated ? 'מחפש…' : 'לא נמצאו משתמשים'}
             </li>
           )}
         </ul>

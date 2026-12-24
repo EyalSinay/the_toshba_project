@@ -11,6 +11,8 @@ interface AutoSaveOptions {
   /** Holds saving back until everything `save` sends has loaded. */
   ready?: boolean;
   delayMs?: number;
+  /** Called after the page was left and its last save ended, if anything was saved. */
+  onLeave?: () => void;
 }
 
 /**
@@ -18,19 +20,22 @@ interface AutoSaveOptions {
  * within the app. Requests never overlap: changes made during a save go out
  * together after it, so an older text can't overwrite a newer one.
  */
-export function useAutoSave({ save, ready = true, delayMs = 1500 }: AutoSaveOptions) {
+export function useAutoSave({ save, ready = true, delayMs = 1500, onLeave }: AutoSaveOptions) {
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [error, setError] = useState('');
 
   const saveRef = useRef(save);
   const readyRef = useRef(ready);
+  const onLeaveRef = useRef(onLeave);
   const isDirty = useRef(false);
+  const hasSaved = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const inFlight = useRef<Promise<unknown> | null>(null);
 
   useLayoutEffect(() => {
     saveRef.current = save;
     readyRef.current = ready;
+    onLeaveRef.current = onLeave;
   });
 
   /** Saves right away if anything changed. Rejects when the save fails. */
@@ -49,6 +54,7 @@ export function useAutoSave({ save, ready = true, delayMs = 1500 }: AutoSaveOpti
       });
     try {
       await request;
+      hasSaved.current = true;
       setError('');
       setStatus(isDirty.current ? 'unsaved' : 'saved');
     } catch (cause) {
@@ -88,7 +94,10 @@ export function useAutoSave({ save, ready = true, delayMs = 1500 }: AutoSaveOpti
   useEffect(
     () => () => {
       clearTimeout(timer.current);
-      if (isDirty.current && readyRef.current) flush().catch(() => {});
+      const lastSave = readyRef.current ? flush().catch(() => {}) : Promise.resolve();
+      void lastSave.then(() => {
+        if (hasSaved.current) onLeaveRef.current?.();
+      });
     },
     [flush],
   );

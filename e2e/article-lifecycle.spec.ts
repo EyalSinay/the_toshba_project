@@ -76,6 +76,24 @@ test('an article goes from a draft to a published text', async ({ page, browser 
   await expect(page.getByText('בראשית א׳:ב׳')).toBeVisible();
 });
 
+test('the Back button returns to the text as it was left', async ({ page }) => {
+  await login(page, USERS.author);
+  await page.getByRole('button', { name: 'הצע מאמר חדש' }).click();
+  await page.waitForURL('**/edit');
+  const text = page.getByRole('textbox', { name: 'תוכן' });
+  await text.click();
+  await page.keyboard.type('ראשון');
+  await expect(page.getByText('כל השינויים נשמרו')).toBeVisible();
+  await page.keyboard.type(' שני');
+  const saved = page.waitForResponse((response) => response.request().method() === 'PATCH');
+  await page.getByRole('link', { name: 'טיוטות והצעות' }).click();
+  await saved;
+  await expect(page).toHaveURL('/drafts');
+  await page.waitForLoadState('networkidle');
+  await page.goBack();
+  await expect(text).toHaveText('ראשון שני');
+});
+
 test('leaving the editor right after typing keeps the text', async ({ page }) => {
   const title = `נשמר ביציאה ${Date.now()}`;
   await login(page, USERS.author);

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'תמונה' };
 export default async function AdminImagePage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdminViewer(canApproveImage);
   const image = await findImageById((await params).id);
-  if (!image) notFound();
+  if (!image || image.revision.status === 'Draft') notFound();
 
   return (
     <Page

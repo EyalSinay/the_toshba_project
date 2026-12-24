@@ -47,6 +47,8 @@ In every approval:
 - competing Drafts for the same article become Obsolete
 - the approval, all its side-effects, its audit logs and its notifications happen in one transaction. The audit log's `trigger` tells `manual` from `agreement_threshold`; for the latter the acting user is the one whose agreement reached the threshold
 - of two conflicting actions at the same moment (approve and reject, two competing approvals, two last agreements) the first wins and the other gets 409 `CONFLICT`
+- every action that changes a revision's status, and creating a revision of an article, waits for an approval in progress on the same article. So an approval never leaves behind an open proposal that is based on the text it replaced
+- a decision belongs to the text it was made on. Approving a revision, approving a minor change and agreeing send the `version` of the text on the page (`domain/revision/text-version.ts`); if the text has changed since, the action fails with 409 `CONFLICT` and asks to refresh. For a minor change the version covers both the request and the revision under it
 
 ---
 

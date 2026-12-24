@@ -75,6 +75,7 @@ Each entry in a revision's / article's `sourcesSnapshot` JSON array carries the 
 - "המקור לא נמצא ברשימה" button at the bottom of the sources panel
 - Inserts numbered citation. Footer entry shows free-form text written by user
 - NOT added to sourcesSnapshot
+- May be reported by the revision's author, and by whoever may propose a minor change to the revision (Admin and Senior, while it is Pending)
 - Recorded in **MissingSources** table with a link to the revision, for admin review. Reports of drafts are not listed, since drafts are private
 
 ### MissingSources Entity

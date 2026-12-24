@@ -1,7 +1,7 @@
 import { canRejectRevision } from '@/domain/revision/approval';
 import { assertAllowed, type DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
-import { lockRevision } from '@/db/locks';
+import { lockRevisionAndArticle } from '@/db/locks';
 import { createNotification } from '@/db/notification-repository';
 import { withTransaction } from '@/db/prisma';
 import { updateRevisionStatus } from '@/db/revision-repository';
@@ -20,7 +20,7 @@ export async function rejectRevision({
   note,
 }: RejectRevisionInput): Promise<void> {
   await withTransaction(async () => {
-    await lockRevision(revisionId);
+    await lockRevisionAndArticle(revisionId);
     const revision = await loadRevision(revisionId);
     assertRevisionVisible(revision, user.id);
     assertAllowed(canRejectRevision(user, toDomainRevision(revision), note));

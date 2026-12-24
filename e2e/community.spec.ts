@@ -86,6 +86,10 @@ test('a minor change is reviewed and keeps the agreements', async ({ page, brows
   await text.click();
   await page.keyboard.press('End');
   await page.keyboard.type(' המתוקן');
+  // Giving up a change that wasn't sent asks first.
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await page.getByRole('link', { name: 'ביטול', exact: true }).click();
+  await expect(text).toHaveText('הנוסח הראשון המתוקן');
   await page.getByLabel('הסבר השינוי').fill('תיקון ניסוח');
   await page.getByRole('button', { name: 'שליחת הבקשה' }).click();
   await expect(page.getByText('בקשת שינוי מינורי ממתינה לאישור')).toBeVisible();
@@ -101,6 +105,26 @@ test('a minor change is reviewed and keeps the agreements', async ({ page, brows
   await page.goto(`/revisions/${revisionId}`);
   await expect(page.getByText('הנוסח הראשון המתוקן')).toBeVisible();
   await expect(page.getByText('1 מתוך 35 הסכמות')).toBeVisible();
+});
+
+test('agreeing to a text that has changed since is refused', async ({ page, browser }) => {
+  const title = `קריאת שמע ${Date.now()}`;
+  await login(page, USERS.author);
+  const revisionId = await submitRevision(page, title);
+  const reader = await openAs(browser, USERS.reader);
+  await reader.goto(`/revisions/${revisionId}`);
+  await call(page, 'PATCH', `/api/revisions/${revisionId}`, {
+    title,
+    content: paragraph('נוסח אחר'),
+    snapshot: {},
+  });
+
+  await reader.getByRole('button', { name: 'הסכמה' }).click();
+  await expect(reader.getByText('הטקסט השתנה מאז שהדף נפתח')).toBeVisible();
+  await reader.reload();
+  await expect(reader.getByText('נוסח אחר')).toBeVisible();
+  await reader.getByRole('button', { name: 'הסכמה' }).click();
+  await expect(reader.getByText('הסכמת לגרסה הזאת')).toBeVisible();
 });
 
 test('a print list holds articles in their order', async ({ page, browser }) => {

@@ -1,5 +1,5 @@
 import { db } from './prisma';
-import type { ImageStatus } from '@/db/generated/prisma/enums';
+import type { ImageStatus, RevisionStatus } from '@/db/generated/prisma/enums';
 
 export interface DbImage {
   id: string;
@@ -9,7 +9,7 @@ export interface DbImage {
   status: ImageStatus;
   createdAt: Date;
   uploadedBy: { id: string; name: string };
-  revision: { id: string; title: string };
+  revision: { id: string; title: string; status: RevisionStatus };
 }
 
 const IMAGE_SELECT = {
@@ -20,7 +20,13 @@ const IMAGE_SELECT = {
   status: true,
   createdAt: true,
   uploadedBy: { select: { id: true, name: true } },
-  revision: { select: { id: true, title: true } },
+  revision: { select: { id: true, title: true, status: true } },
+} as const;
+
+/** Drafts are private, so their images reach the reviewers once submitted. */
+const AWAITING_REVIEW = {
+  status: 'PendingApproval',
+  revision: { status: { not: 'Draft' } },
 } as const;
 
 export async function findImageById(id: string): Promise<DbImage | null> {
@@ -29,7 +35,7 @@ export async function findImageById(id: string): Promise<DbImage | null> {
 
 export async function listPendingImages(): Promise<DbImage[]> {
   return db().image.findMany({
-    where: { status: 'PendingApproval' },
+    where: AWAITING_REVIEW,
     select: IMAGE_SELECT,
     orderBy: { createdAt: 'desc' },
   });
@@ -44,7 +50,7 @@ export async function updateImageStatus(id: string, status: ImageStatus): Promis
 }
 
 export async function countPendingImages(): Promise<number> {
-  return db().image.count({ where: { status: 'PendingApproval' } });
+  return db().image.count({ where: AWAITING_REVIEW });
 }
 
 export async function createImage(data: {

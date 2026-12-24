@@ -2,7 +2,7 @@ import { AppError, invalid, notFound } from '@/domain/errors';
 import { canContribute } from '@/domain/permissions/rules';
 import { assertAllowed, type DomainUser } from '@/domain/types';
 import { findArticleById } from '@/db/article-repository';
-import { lockUser } from '@/db/locks';
+import { lockArticle, lockUser } from '@/db/locks';
 import { withTransaction } from '@/db/prisma';
 import {
   createRevisionWithSnapshot,
@@ -34,6 +34,9 @@ export async function createRevision(input: CreateRevisionInput): Promise<Create
   }
 
   return withTransaction(async () => {
+    // Waits for an approval in progress, which would otherwise miss this draft
+    // and leave it open on top of the text it has just replaced.
+    await lockArticle(articleId);
     // Two parallel requests must not both pass the one-active-revision check.
     await lockUser(user.id);
     const existing = await findActiveRevisionByArticleAndUser(articleId, user.id);

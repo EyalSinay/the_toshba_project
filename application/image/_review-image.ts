@@ -22,7 +22,8 @@ export async function reviewImage(input: {
   await withTransaction(async () => {
     await lockImage(imageId);
     const image = await findImageById(imageId);
-    if (!image) throw notFound('התמונה לא נמצאה');
+    // A draft is private, and that includes its images.
+    if (!image || image.revision.status === 'Draft') throw notFound('התמונה לא נמצאה');
     if (image.status !== 'PendingApproval') throw conflict('התמונה כבר טופלה');
 
     await updateImageStatus(imageId, decision);

@@ -13,6 +13,7 @@ import { adminVerifyUser } from '@/application/verification/admin-verify-user';
 import { approveVerification } from '@/application/verification/approve-verification';
 import { requestVerification } from '@/application/verification/request-verification';
 import { revokeVerification } from '@/application/verification/revoke-verification';
+import { listArticlesForTable } from '@/db/article-repository';
 import { db, withTransaction } from '@/db/prisma';
 import { findResponseById } from '@/db/opinion-repository';
 import { createPublished, createUser, paragraph, race } from './fixtures';
@@ -134,6 +135,21 @@ describe('opinions', () => {
     const create = () => createOpinionResponse({ user, articleId });
     expect((await race(create, create)).succeeded).toBe(2);
     expect(await db().opinionCluster.count({ where: { ownerUserId: user.id } })).toBe(1);
+  });
+});
+
+describe('the articles table', () => {
+  it('finds text with quotation marks in the content, and nothing for no source', async () => {
+    const { revisionId, articleId } = await createPublished(await createUser());
+    const word = `רש"י ${randomUUID()}`;
+    await db().articleRevision.update({
+      where: { id: revisionId },
+      data: { content: paragraph(`כתב ${word} כאן`) },
+    });
+
+    const { items } = await listArticlesForTable({ search: word, searchInContent: true });
+    expect(items.map(({ id }) => id)).toEqual([articleId]);
+    expect(await listArticlesForTable({ sourceRefs: [] })).toEqual({ items: [], total: 0 });
   });
 });
 

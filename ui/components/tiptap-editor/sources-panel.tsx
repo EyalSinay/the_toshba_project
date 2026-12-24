@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { CitationRange } from '@/domain/content/citation';
 import { sourceEntry, type SourceEntry } from '@/domain/content/snapshot';
 import { ErrorText } from '@/ui/components/error-text';
@@ -23,6 +23,7 @@ interface SourcesPanelProps {
 /** Cites a range of words from the catalog, or a source missing from it. */
 export function SourcesPanel({ onInsert, onInsertMissing, onAttach, onClose }: SourcesPanelProps) {
   const { sources, byId, isReady, isError } = useSources();
+  const listId = useId();
   const [input, setInput] = useState('');
   const [describingMissing, setDescribingMissing] = useState(false);
   const { start, end, picked, pick, reset, range, setRange } = useSourceRangePicker(sources);
@@ -65,6 +66,10 @@ export function SourcesPanel({ onInsert, onInsertMissing, onAttach, onClose }: S
             // The panel opens on the user's request, to type here.
             autoFocus
             type="text"
+            role="combobox"
+            aria-expanded={matches.length > 0}
+            aria-controls={listId}
+            aria-activedescendant={activeItem && optionId(activeItem.id)}
             className="field"
             aria-label="חיפוש מקור"
             placeholder="חיפוש מקור"
@@ -82,9 +87,14 @@ export function SourcesPanel({ onInsert, onInsertMissing, onAttach, onClose }: S
             {!start && 'יש לבחור את המקור שבו הציטוט מתחיל'}
             {start && !end && 'אפשר לבחור גם מקור סיום, מאותו ספר'}
           </p>
-          <ul className="h-60 overflow-y-auto">
+          <ul id={listId} role="listbox" aria-label="מקורות" className="h-60 overflow-y-auto">
             {matches.map((source) => (
-              <li key={source.id} id={optionId(source.id)}>
+              <li
+                key={source.id}
+                id={optionId(source.id)}
+                role="option"
+                aria-selected={source === activeItem}
+              >
                 <button
                   type="button"
                   tabIndex={-1}

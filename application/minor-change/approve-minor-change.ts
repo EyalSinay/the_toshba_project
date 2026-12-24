@@ -1,5 +1,6 @@
 import { conflict, forbidden } from '@/domain/errors';
 import { canApproveMinorChange } from '@/domain/permissions/rules';
+import { assertTextUnchanged } from '@/domain/revision/text-version';
 import type { DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
 import { updateMinorChangeRequestStatus } from '@/db/minor-change-repository';
@@ -11,6 +12,8 @@ import { lockAndLoadPendingRequest } from './_lock-request';
 export interface ApproveMinorChangeInput {
   actingUser: DomainUser;
   requestId: string;
+  /** The version of the proposal and of the revision that the reviewer saw. */
+  version?: string;
 }
 
 /**
@@ -20,6 +23,7 @@ export interface ApproveMinorChangeInput {
 export async function approveMinorChange({
   actingUser,
   requestId,
+  version,
 }: ApproveMinorChangeInput): Promise<void> {
   if (!canApproveMinorChange(actingUser.role)) throw forbidden();
 
@@ -28,6 +32,7 @@ export async function approveMinorChange({
     if (revision.status !== 'Pending') {
       throw conflict('הגרסה כבר אינה ממתינה לאישור, ולכן לא ניתן להחיל עליה שינוי');
     }
+    assertTextUnchanged(version, request, revision);
 
     await updateMinorChangeRequestStatus(requestId, 'Approved', actingUser.id);
 

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { PRINT_ORDERINGS, type PrintListSettings } from '@/domain/print-list/settings';
 import { useAction } from '@/ui/hooks/use-action';
 import { useBeforeUnload } from '@/ui/hooks/use-before-unload';
@@ -29,6 +30,7 @@ export function PrintListForm({
   initialSettings,
   initialArticles,
 }: PrintListFormProps) {
+  const router = useRouter();
   const [articles, setArticles] = useState(initialArticles);
   const [includeOpinions, setIncludeOpinions] = useState(initialSettings.includeClusters ?? false);
   const [ordering, setOrdering] = useState<Ordering>(initialSettings.ordering ?? 'custom');
@@ -57,11 +59,14 @@ export function PrintListForm({
     const saved = await run(() =>
       api(`/api/print-lists/${printListId}`, { method: 'PATCH', body: { settings } }),
     );
-    if (saved) setStatus('saved');
+    if (!saved) return;
+    setStatus('saved');
+    router.refresh();
   }
 
   return (
-    <div className="space-y-6">
+    // Disabled during a save, or a change made meanwhile would be marked as saved.
+    <fieldset disabled={pending} className="min-w-0 space-y-6">
       <section className="card space-y-4 p-4">
         <h2 className="font-semibold">המאמרים ברשימה</h2>
         {articles.length === 0 ? (
@@ -146,12 +151,7 @@ export function PrintListForm({
       </section>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => void save()}
-          disabled={pending}
-        >
+        <button type="button" className="btn btn-primary" onClick={() => void save()}>
           {pending ? 'שומר…' : 'שמירה'}
         </button>
         <Link href={`/print-lists/${printListId}/print`} className="btn btn-secondary">
@@ -163,7 +163,7 @@ export function PrintListForm({
         </p>
         <ErrorText>{error}</ErrorText>
       </div>
-    </div>
+    </fieldset>
   );
 }
 

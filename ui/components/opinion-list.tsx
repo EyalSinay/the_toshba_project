@@ -44,11 +44,20 @@ export function OpinionList({
   const [collapsed, setCollapsed] = useState(false);
   const [hiddenClusters, setHiddenClusters] = useState<ReadonlySet<string>>(new Set());
   const { pending, error, run } = useAction();
-  const { items, isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useInfiniteList<Opinion>({
-      url: `/api/articles/${encodeURIComponent(slug)}/opinions`,
-      queryKey: ['opinions', articleId],
-    });
+  const {
+    items,
+    isLoading,
+    isError,
+    isNextPageError,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useInfiniteList<Opinion>({
+    url: `/api/articles/${encodeURIComponent(slug)}/opinions`,
+    queryKey: ['opinions', articleId],
+    // The author comes back here right after writing or publishing one.
+    staleTime: 0,
+  });
 
   const clusters = useMemo(
     () =>
@@ -123,6 +132,7 @@ export function OpinionList({
                 }
               />
             ))}
+            {isNextPageError && <ErrorText>התגובות הנוספות לא נטענו</ErrorText>}
             {hasNextPage && (
               <button
                 type="button"

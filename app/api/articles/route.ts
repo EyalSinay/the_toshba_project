@@ -27,14 +27,13 @@ function parseList(url: URL, name: string): string[] | undefined {
   return items.length > 0 ? items : undefined;
 }
 
-/** Unknown ids are dropped: a saved view may still name a deleted source. */
+/** Unknown ids match nothing: a saved view may still name a deleted source. */
 async function resolveSourceRefs(ids: string[] | undefined) {
   if (!ids) return undefined;
   const wanted = new Set(ids);
-  const refs = (await getCachedSources())
+  return (await getCachedSources())
     .filter((source) => wanted.has(source.id))
     .map(({ bookIndex, sourceIndex }) => ({ bookIndex, sourceIndex }));
-  return refs.length > 0 ? refs : undefined;
 }
 
 export const GET = route(async ({ request }) => {

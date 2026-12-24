@@ -244,13 +244,18 @@ export async function findRevisionStatusById(id: string): Promise<RevisionStatus
   });
 }
 
-export type RevisionLinkInfo = Pick<DbRevision, 'id' | 'title' | 'article'>;
+export type RevisionLinkInfo = Pick<DbRevision, 'id' | 'title' | 'updatedAt' | 'article'>;
 
 export async function findRevisionLinksByIds(ids: string[]): Promise<RevisionLinkInfo[]> {
   if (ids.length === 0) return [];
   return db().articleRevision.findMany({
     where: { id: { in: ids } },
-    select: { id: true, title: true, article: { select: { id: true, title: true, slug: true } } },
+    select: {
+      id: true,
+      title: true,
+      updatedAt: true,
+      article: { select: { id: true, title: true, slug: true } },
+    },
   });
 }
 

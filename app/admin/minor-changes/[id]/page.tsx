@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { findMinorChangeRequestById } from '@/db/minor-change-repository';
 import { findRevisionById } from '@/db/revision-repository';
 import { canApproveMinorChange } from '@/domain/permissions/rules';
+import { textVersion } from '@/domain/revision/text-version';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
 import { getImageStatusMap } from '@/lib/image-status-map';
 import { requireAdminViewer } from '@/lib/page-guards';
@@ -54,6 +55,7 @@ export default async function AdminMinorChangePage({
           <ReviewActions
             itemUrl={`/api/revisions/${revision.id}/minor-change/${request.id}`}
             itemLabel="השינוי המינורי"
+            version={textVersion(request, revision)}
             approvalNote="השינויים יוחלו על הגרסה, וההסכמות יישמרו."
           />
         ) : (

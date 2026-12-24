@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { EditorData } from '@/application/revision/load-editor-data';
 import type { EditorMode } from '@/lib/revision-paths';
 import { useAutoSave } from '@/ui/hooks/use-auto-save';
@@ -24,6 +25,7 @@ interface RevisionEditorProps {
  * only sent when the user says so.
  */
 export function RevisionEditor({ data, mode, viewPath, afterDeletePath }: RevisionEditorProps) {
+  const router = useRouter();
   const isMinorChange = mode === 'mcr';
   const revisionId = data.revision.id;
   const [title, setTitle] = useState(data.title);
@@ -47,6 +49,8 @@ export function RevisionEditor({ data, mode, viewPath, afterDeletePath }: Revisi
   const autoSave = useAutoSave({
     save: () => api(`/api/revisions/${revisionId}`, { method: 'PATCH', body: getPayload() }),
     ready: document.isSnapshotComplete,
+    // Pages the browser keeps for the Back button still show the text from before.
+    onLeave: () => router.refresh(),
   });
 
   const { status, error, touch, flush, discard, isUnsaved, isStuck } = autoSave;
@@ -89,7 +93,12 @@ export function RevisionEditor({ data, mode, viewPath, afterDeletePath }: Revisi
         </button>
       </div>
 
-      <DocumentEditor document={document} revisionId={revisionId} preview={preview} />
+      <DocumentEditor
+        document={document}
+        revisionId={revisionId}
+        canUploadImages={data.isAuthor}
+        preview={preview}
+      />
 
       {!isMinorChange && <SaveStatus status={status} error={error} onRetry={flush} />}
 

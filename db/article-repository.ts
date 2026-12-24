@@ -140,6 +140,7 @@ export interface ListArticlesForTableOpts {
   // Filter by specific sources — each {bookIndex, sourceIndex} matches
   // any snapshot range that CONTAINS the given source (i.e. range.bookIndex
   // == bookIndex AND range.startSourceIndex <= sourceIndex <= range.endSourceIndex).
+  // An empty list matches nothing; omit it to not filter by source.
   sourceRefs?: Array<{ bookIndex: number; sourceIndex: number }>;
 }
 
@@ -188,10 +189,13 @@ export async function listArticlesForTable(
   const conds: Prisma.Sql[] = [];
 
   if (opts.search && opts.search.trim().length > 0) {
-    const pat = `%${escapeLike(opts.search.trim())}%`;
+    const term = opts.search.trim();
+    const pat = `%${escapeLike(term)}%`;
+    // The content is searched as JSON text, where a quotation mark is escaped.
+    const contentPat = `%${escapeLike(JSON.stringify(term).slice(1, -1))}%`;
     conds.push(
       opts.searchInContent
-        ? Prisma.sql`(a."title" ILIKE ${pat} OR r."content"::text ILIKE ${pat})`
+        ? Prisma.sql`(a."title" ILIKE ${pat} OR r."content"::text ILIKE ${contentPat})`
         : Prisma.sql`a."title" ILIKE ${pat}`,
     );
   }
@@ -218,7 +222,9 @@ export async function listArticlesForTable(
     conds.push(Prisma.sql`(${Prisma.join(fragments, ' OR ')})`);
   }
 
-  if (opts.sourceRefs && opts.sourceRefs.length > 0) {
+  if (opts.sourceRefs?.length === 0) {
+    conds.push(Prisma.sql`FALSE`);
+  } else if (opts.sourceRefs) {
     // Match articles whose sourcesSnapshot contains at least one range that
     // covers the given (bookIndex, sourceIndex). Uses Postgres jsonb_path
     // @? operator (jsonb_path_ops GIN index supports it).

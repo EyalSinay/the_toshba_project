@@ -29,7 +29,7 @@ export interface PerformApprovalInput {
 
 /**
  * All side-effects of an approval, shared by manual and automatic approval.
- * Must run inside `withTransaction`, after `lockRevisionForApproval`.
+ * Must run inside `withTransaction`, after `lockRevisionAndArticle`.
  */
 export async function performApproval(input: PerformApprovalInput): Promise<void> {
   const { revision, actingUserId, trigger, isMinorChange } = input;

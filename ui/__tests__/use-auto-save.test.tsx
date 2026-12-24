@@ -5,11 +5,11 @@ import { useAutoSave } from '@/ui/hooks/use-auto-save';
 
 type AutoSave = ReturnType<typeof useAutoSave>;
 
-function mount(save: () => Promise<unknown>, initiallyReady = true) {
+function mount(save: () => Promise<unknown>, initiallyReady = true, onLeave?: () => void) {
   const root = createRoot(document.createElement('div'));
   const current = {} as { autoSave: AutoSave };
   function Probe({ ready }: { ready: boolean }) {
-    const autoSave = useAutoSave({ save, ready });
+    const autoSave = useAutoSave({ save, ready, onLeave });
     current.autoSave = autoSave;
     return null;
   }
@@ -46,6 +46,27 @@ it('saves once after a run of changes', async () => {
   await wait(1000);
   expect(save).toHaveBeenCalledOnce();
   expect(current.autoSave.status).toBe('saved');
+});
+
+it('reports leaving after the last save, and only if something was saved', async () => {
+  const onLeave = vi.fn();
+  mount(vi.fn(), true, onLeave).unmount();
+  await wait(0);
+  expect(onLeave).not.toHaveBeenCalled();
+
+  let finish = () => {};
+  const { touch, unmount } = mount(
+    () => new Promise<void>((resolve) => (finish = resolve)),
+    true,
+    onLeave,
+  );
+  touch();
+  unmount();
+  await wait(0);
+  expect(onLeave).not.toHaveBeenCalled();
+  finish();
+  await wait(0);
+  expect(onLeave).toHaveBeenCalledOnce();
 });
 
 it('never sends two saves at once', async () => {

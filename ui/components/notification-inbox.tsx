@@ -56,6 +56,7 @@ export function NotificationInbox() {
         onTrigger={list.fetchNextPage}
         hasMore={list.hasNextPage}
         isLoading={list.isFetchingNextPage}
+        hasFailed={list.isFetchNextPageError}
       />
     </>
   );

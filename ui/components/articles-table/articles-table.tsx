@@ -111,6 +111,7 @@ function ArticlesViewTable({ store, isAuthenticated }: ArticlesViewTableProps) {
         onTrigger={list.fetchNextPage}
         hasMore={list.hasNextPage}
         isLoading={list.isFetchingNextPage}
+        hasFailed={list.isNextPageError}
       />
     </div>
   );

@@ -21,6 +21,8 @@ System must support:
 - Sefaria API tooltip on source hover
 - "Missing Source" for uncatalogued references
 
+Images can be added only by the revision's author, so the button is hidden from an Admin or a Senior who proposes a minor change.
+
 The editor of an opinion has the same features, except images, abstract entries and reports of missing sources to the admins.
 
 Every editor and viewer uses the same extension list, `documentExtensions` in `ui/extensions/document.ts`. An extension missing from one of them would silently drop saved nodes.
@@ -32,6 +34,7 @@ Every editor and viewer uses the same extension list, `documentExtensions` in `u
 - Closing the tab with unsaved changes asks first. A link in the app asks only when the changes can't be saved.
 - A minor-change request is sent only by its button, so leaving with changes always asks.
 - Submitting a draft saves it first.
+- After leaving an editor that saved something, the pages kept by the browser are refreshed, so the Back button never returns to an older text.
 
 ## Tables
 

@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { createAgreement } from '@/application/agreement/create-agreement';
+import { approveImage } from '@/application/image/approve-image';
 import { approveMinorChange } from '@/application/minor-change/approve-minor-change';
 import { requestMinorChange } from '@/application/minor-change/request-minor-change';
 import { approveRevision } from '@/application/revision/approve-revision';
+import { deleteDraft } from '@/application/revision/delete-draft';
 import { createRevision } from '@/application/revision/create-revision';
 import { rejectRevision } from '@/application/revision/reject-revision';
 import { retractRevision } from '@/application/revision/retract-revision';
+import { reportMissingSource } from '@/application/revision/report-missing-source';
+import { submitRevision } from '@/application/revision/submit-revision';
 import { updateRevision } from '@/application/revision/update-revision';
+import { createImage, listPendingImages } from '@/db/image-repository';
 import { db } from '@/db/prisma';
+import { findRevisionById } from '@/db/revision-repository';
+import { textVersion } from '@/domain/revision/text-version';
 import { SYSTEM_CONFIG } from '@/lib/config';
+import { readStoredImage, storeImage } from '@/lib/image-storage';
 import { createPending, createPublished, createUser, paragraph, race, statusOf } from './fixtures';
 
 const agree = async (revisionId: string) =>
@@ -75,6 +83,31 @@ describe('approval', () => {
     ]);
   });
 
+  it('leaves no proposal open that was created or submitted meanwhile', async () => {
+    const admin = await createUser('Admin');
+    const { articleId } = await createPublished(await createUser());
+    for (let round = 0; round < 5; round++) {
+      const approved = await createPending(await createUser(), articleId);
+      const [submitter, creator] = [await createUser(), await createUser()];
+      const draft = await createRevision({ user: submitter, articleId });
+      await race(
+        () => approveRevision({ user: admin, revisionId: approved }),
+        () => submitRevision({ user: submitter, revisionId: draft.revisionId }),
+        () => createRevision({ user: creator, articleId }),
+      );
+
+      expect(await statusOf(approved)).toBe('Approved');
+      expect(['Rejected', 'Obsolete']).toContain(await statusOf(draft.revisionId));
+      const created = await db().articleRevision.findFirstOrThrow({
+        where: { articleId, createdByUserId: creator.id },
+      });
+      // It either came first and lost, or starts from the text that won.
+      if (created.status !== 'Obsolete') {
+        expect(created.content).toEqual((await findRevisionById(approved))!.content);
+      }
+    }
+  });
+
   it('lets one of an approval and a rejection win', async () => {
     const admin = await createUser('Admin');
     const revisionId = await createPending(await createUser());
@@ -133,6 +166,105 @@ describe('agreements', () => {
     await retractRevision({ user: author, revisionId });
     expect(await count()).toBe(0);
     expect(await statusOf(revisionId)).toBe('Draft');
+  });
+});
+
+describe('a decision on a text that has changed since', () => {
+  const versionOf = async (revisionId: string) =>
+    textVersion((await findRevisionById(revisionId))!);
+
+  it('is refused, for an approval and for an agreement', async () => {
+    const author = await createUser();
+    const admin = await createUser('Admin');
+    const revisionId = await createPending(author);
+    const version = await versionOf(revisionId);
+    await updateRevision({ user: author, revisionId, title: 'שונה', snapshot: {} });
+
+    await expect(approveRevision({ user: admin, revisionId, version })).rejects.toMatchObject({
+      kind: 'CONFLICT',
+    });
+    await expect(
+      createAgreement({ user: await createUser(), userName: 'בודק', revisionId, version }),
+    ).rejects.toMatchObject({ kind: 'CONFLICT' });
+
+    // An agreement of someone else isn't a change of the text.
+    const current = await versionOf(revisionId);
+    await agree(revisionId);
+    await approveRevision({ user: admin, revisionId, version: current });
+    expect(await statusOf(revisionId)).toBe('Approved');
+  });
+
+  it('is refused for a minor change, also when the revision under it changed', async () => {
+    const author = await createUser();
+    const actingUser = await createUser('Moderator');
+    const revisionId = await createPending(author);
+    const request = await requestMinorChange({ user: author, revisionId, title: 'מוצע' });
+    const version = textVersion(request, (await findRevisionById(revisionId))!);
+    await updateRevision({ user: author, revisionId, title: 'שונה', snapshot: {} });
+
+    await expect(
+      approveMinorChange({ actingUser, requestId: request.id, version }),
+    ).rejects.toMatchObject({ kind: 'CONFLICT' });
+    await approveMinorChange({
+      actingUser,
+      requestId: request.id,
+      version: textVersion(request, (await findRevisionById(revisionId))!),
+    });
+    expect((await findRevisionById(revisionId))!.title).toBe('מוצע');
+  });
+});
+
+describe('a draft', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  async function createDraftWithImage(user: Awaited<ReturnType<typeof createUser>>) {
+    const { revisionId } = await createRevision({ user, title: 'שבת' });
+    const url = await storeImage(PNG, 'png');
+    const image = await createImage({ revisionId, url, uploadedByUserId: user.id });
+    const isStored = async () => (await readStoredImage(url.split('/').pop()!)) !== null;
+    return { revisionId, imageId: image.id, isStored };
+  }
+
+  it('keeps its images from the reviewers until it is submitted', async () => {
+    const user = await createUser();
+    const actingUser = await createUser('Moderator');
+    const { revisionId, imageId } = await createDraftWithImage(user);
+    const isListed = async () => (await listPendingImages()).some(({ id }) => id === imageId);
+
+    expect(await isListed()).toBe(false);
+    await expect(approveImage({ actingUser, imageId })).rejects.toMatchObject({
+      kind: 'NOT_FOUND',
+    });
+
+    await submitRevision({ user, revisionId });
+    expect(await isListed()).toBe(true);
+    await approveImage({ actingUser, imageId });
+
+    await retractRevision({ user, revisionId });
+    await deleteDraft({ user, revisionId });
+  });
+
+  it('takes its image files with it when it is deleted', async () => {
+    const user = await createUser();
+    const { revisionId, isStored } = await createDraftWithImage(user);
+    expect(await isStored()).toBe(true);
+    await deleteDraft({ user, revisionId });
+    expect(await isStored()).toBe(false);
+  });
+});
+
+describe('a missing source', () => {
+  it('may be cited by whoever may propose a minor change', async () => {
+    const revisionId = await createPending(await createUser());
+    const report = async (role: 'User' | 'Senior') =>
+      reportMissingSource({
+        user: await createUser(role),
+        revisionId,
+        citationNumber: 1,
+        text: 'כתב יד',
+      });
+    await expect(report('User')).rejects.toMatchObject({ kind: 'FORBIDDEN' });
+    await expect(report('Senior')).resolves.toBeDefined();
   });
 });
 

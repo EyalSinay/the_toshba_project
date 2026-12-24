@@ -18,7 +18,7 @@ The `/articles` page renders all approved articles in a table whose state — so
 
 - All sort / filter operations work against the **current snapshot** (no revision JOIN), except the "include content" search toggle which adds a JOIN against `ArticleRevision.content`.
 - Every change to sort, filters, or search resets pagination to the first page.
-- Quick search box matches `Article.title` (case-insensitive `ILIKE`). When the "גם בתוכן המאמרים" checkbox is on, the match also runs against the current revision's `content` JSON serialized as text. The search box acts as an additional filter — combined with the other column filters via `AND`.
+- Quick search box matches `Article.title` (case-insensitive `ILIKE`). When the "גם בתוכן המאמרים" checkbox is on, the match also runs against the current revision's `content` JSON serialized as text (the typed text is escaped the same way, so quotation marks are found). The search box acts as an additional filter — combined with the other column filters via `AND`.
 - The default direction per column:
   - title — ASC
   - sources (`minBookIndex`, then `minStartSourceIndex`) — ASC, NULLS LAST
@@ -116,6 +116,6 @@ Fields:
 - Table-mode params (any of these triggers the new code path):
   - `sort` ∈ {title, sources, topics, sages, updatedAt}
   - `dir` ∈ {asc, desc}
-  - `books`, `topicIds`, `sageIds`, `sourceIds` — comma-separated lists. `sourceIds` is resolved server-side via the sources cache to `(bookIndex, sourceIndex)` tuples and applied as `jsonb_path_exists @?` containment checks (article matches when any of its range entries covers the requested source).
+  - `books`, `topicIds`, `sageIds`, `sourceIds` — comma-separated lists. `sourceIds` is resolved server-side via the sources cache to `(bookIndex, sourceIndex)` tuples and applied as `jsonb_path_exists @?` containment checks (article matches when any of its range entries covers the requested source). Ids that are not in the sources list match nothing, so a filter with only such ids returns no articles.
   - `searchInContent` ∈ {`"1"`, `"true"`}
 - In table mode, `cursor` is interpreted as an integer offset (offset-pagination). The response includes `{ items, nextCursor, total }`; `nextCursor` is the next offset as a string or `null` when the page is the last.
