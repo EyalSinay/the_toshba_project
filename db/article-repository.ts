@@ -19,7 +19,8 @@ export interface DbArticle {
   createdByUserId: string;
   createdAt: Date;
   updatedAt: Date;
-  minSourceIndex: number | null;
+  minBookIndex: number | null;
+  minStartSourceIndex: number | null;
   snapshot: DbArticleSnapshot | null;
 }
 
@@ -32,7 +33,8 @@ const ARTICLE_SELECT = {
   createdByUserId: true,
   createdAt: true,
   updatedAt: true,
-  minSourceIndex: true,
+  minBookIndex: true,
+  minStartSourceIndex: true,
   snapshot: {
     select: {
       id: true,
@@ -51,13 +53,15 @@ export async function createArticle(data: {
   currentRevisionId: string;
   snapshotId: string;
   createdByUserId: string;
-  minSourceIndex?: number | null;
+  minBookIndex?: number | null;
+  minStartSourceIndex?: number | null;
 }): Promise<DbArticle> {
-  const { minSourceIndex, ...rest } = data;
+  const { minBookIndex, minStartSourceIndex, ...rest } = data;
   return prisma.article.create({
     data: {
       ...rest,
-      ...(minSourceIndex !== undefined ? { minSourceIndex } : {}),
+      ...(minBookIndex !== undefined ? { minBookIndex } : {}),
+      ...(minStartSourceIndex !== undefined ? { minStartSourceIndex } : {}),
     },
     select: ARTICLE_SELECT,
   });
@@ -106,6 +110,10 @@ export interface ListArticlesForTableOpts {
   books?: string[];
   topicIds?: string[];
   sageIds?: string[];
+  // Filter by specific sources — each {bookIndex, sourceIndex} matches
+  // any snapshot range that CONTAINS the given source (i.e. range.bookIndex
+  // == bookIndex AND range.startSourceIndex <= sourceIndex <= range.endSourceIndex).
+  sourceRefs?: Array<{ bookIndex: number; sourceIndex: number }>;
 }
 
 function buildOrderBy(sort: ArticleSortColumn, dir: SortDir): Prisma.Sql {
@@ -116,7 +124,9 @@ function buildOrderBy(sort: ArticleSortColumn, dir: SortDir): Prisma.Sql {
     case 'title':
       return Prisma.sql`a."title" ${dirSql}, a."id" ASC`;
     case 'sources':
-      return Prisma.sql`a."minSourceIndex" ${dirSql} NULLS LAST, a."id" ASC`;
+      // Composite (minBookIndex, minStartSourceIndex). Both columns follow
+      // the requested direction; either NULL pushes the row to the end.
+      return Prisma.sql`a."minBookIndex" ${dirSql} NULLS LAST, a."minStartSourceIndex" ${dirSql} NULLS LAST, a."id" ASC`;
     case 'topics':
       return Prisma.sql`jsonb_array_length(s."topicsSnapshot") ${dirSql} NULLS LAST, a."id" ASC`;
     case 'sages':
@@ -170,6 +180,18 @@ export async function listArticlesForTable(
   if (opts.sageIds && opts.sageIds.length > 0) {
     const fragments = opts.sageIds.map(
       (id) => Prisma.sql`s."sagesSnapshot" @> ${JSON.stringify([{ id }])}::jsonb`,
+    );
+    conds.push(Prisma.sql`(${Prisma.join(fragments, ' OR ')})`);
+  }
+
+  if (opts.sourceRefs && opts.sourceRefs.length > 0) {
+    // Match articles whose sourcesSnapshot contains at least one range that
+    // covers the given (bookIndex, sourceIndex). Uses Postgres jsonb_path
+    // @? operator (jsonb_path_ops GIN index supports it).
+    const fragments = opts.sourceRefs.map(
+      (ref) => Prisma.sql`s."sourcesSnapshot" @? ${
+        `$[*] ? (@.bookIndex == ${ref.bookIndex} && @.startSourceIndex <= ${ref.sourceIndex} && @.endSourceIndex >= ${ref.sourceIndex})`
+      }::jsonpath`,
     );
     conds.push(Prisma.sql`(${Prisma.join(fragments, ' OR ')})`);
   }
@@ -228,7 +250,8 @@ export async function updateArticleCurrentRevision(
   revisionId: string,
   snapshotId: string,
   title: string,
-  minSourceIndex: number | null,
+  minBookIndex: number | null,
+  minStartSourceIndex: number | null,
 ): Promise<DbArticle> {
   return prisma.article.update({
     where: { id: articleId },
@@ -236,7 +259,8 @@ export async function updateArticleCurrentRevision(
       currentRevisionId: revisionId,
       snapshotId,
       title,
-      minSourceIndex,
+      minBookIndex,
+      minStartSourceIndex,
       // Bumped on every snapshot swap so the /articles list can sort by
       // "last modified" without joining ArticleRevision.
       updatedAt: new Date(),

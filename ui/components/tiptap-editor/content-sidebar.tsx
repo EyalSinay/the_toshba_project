@@ -5,7 +5,11 @@ import { TopicsSidebar } from './topics-sidebar';
 import { SagesSidebar } from './sages-sidebar';
 import { SourcesSidebar, type SidebarBodySource } from './sources-sidebar';
 import { ReferencesSidebar } from './references-sidebar';
-import type { SnapshotTag, ReferenceTag } from '@/ui/hooks/use-editor-state';
+import type {
+  SnapshotTag,
+  ReferenceTag,
+  SourceSnapshotItem,
+} from '@/ui/hooks/use-editor-state';
 import {
   deriveAbstractTopics,
   deriveAbstractSages,
@@ -27,7 +31,7 @@ type EditableProps = {
   bodyReferences: ReferenceTag[];
   abstractTopics: SnapshotTag[];
   abstractSages: SnapshotTag[];
-  abstractSources: SnapshotTag[];
+  abstractSources: SourceSnapshotItem[];
   abstractReferences: ReferenceTag[];
   onRemoveAbstractTopic: (id: string) => void;
   onRemoveAbstractSage: (id: string) => void;
@@ -70,6 +74,15 @@ export function ContentSidebar(props: ContentSidebarProps) {
               id: s.id,
               label: s.label,
               number: numbers.get(s.id),
+              range: {
+                bookIndex: s.bookIndex,
+                startSourceId: s.startSourceId,
+                startSourceIndex: s.startSourceIndex,
+                startWordIndex: s.startWordIndex,
+                endSourceId: s.endSourceId,
+                endSourceIndex: s.endSourceIndex,
+                endWordIndex: s.endWordIndex,
+              },
             }),
           ),
           abstractSources: deriveAbstractSources(

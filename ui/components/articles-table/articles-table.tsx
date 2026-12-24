@@ -27,6 +27,7 @@ function buildParams(config: ReturnType<typeof useArticlesViewConfig>['config'])
   if (config.filters.books.length > 0) p.books = config.filters.books.join(',');
   if (config.filters.topics.length > 0) p.topicIds = config.filters.topics.map((t) => t.id).join(',');
   if (config.filters.sages.length > 0) p.sageIds = config.filters.sages.map((s) => s.id).join(',');
+  if (config.filters.sources.length > 0) p.sourceIds = config.filters.sources.map((s) => s.id).join(',');
   return p;
 }
 
@@ -50,7 +51,7 @@ export function ArticlesTable({ isAuthenticated }: Props) {
     });
 
   return (
-    <div dir="rtl" className="flex flex-col gap-3">
+    <div dir="rtl" className="flex flex-1 min-h-0 flex-col gap-3">
       {isAuthenticated && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {bundleLoading && !bundle ? (
@@ -77,7 +78,7 @@ export function ArticlesTable({ isAuthenticated }: Props) {
       {isLoading && items.length === 0 ? (
         <p className="text-sm text-gray-400">טוען...</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+        <div className="flex-1 min-h-0 overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
           <table className="min-w-full divide-y divide-gray-200 text-sm">
             <ArticlesTableHeader config={config} onChange={setConfig} />
             {items.length === 0 ? (

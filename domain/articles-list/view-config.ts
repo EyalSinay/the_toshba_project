@@ -19,13 +19,16 @@ export const articlesViewConfigSchema = z.object({
   filters: z
     .object({
       books: z.array(z.string().min(1)).default([]),
-      // Topic / sage selections store both id and a snapshot of the text at
-      // selection time so the UI can render chips without an extra fetch.
-      // Server-side filtering ignores .text and matches on .id only.
+      // Topic / sage / source selections store both id and a snapshot of
+      // the text at selection time so the UI can render chips without an
+      // extra fetch. Server-side filtering ignores .text and matches on
+      // .id only (for topics/sages) or on (bookIndex, sourceIndex) range
+      // containment (for sources — translated server-side from the id).
       topics: z.array(tagRefSchema).default([]),
       sages: z.array(tagRefSchema).default([]),
+      sources: z.array(tagRefSchema).default([]),
     })
-    .default({ books: [], topics: [], sages: [] }),
+    .default({ books: [], topics: [], sages: [], sources: [] }),
   search: z
     .object({
       text: z.string().default(''),
@@ -38,7 +41,7 @@ export type ArticlesViewConfig = z.infer<typeof articlesViewConfigSchema>;
 
 export const DEFAULT_ARTICLES_VIEW_CONFIG: ArticlesViewConfig = {
   sort: { col: 'updatedAt', dir: 'desc' },
-  filters: { books: [], topics: [], sages: [] },
+  filters: { books: [], topics: [], sages: [], sources: [] },
   search: { text: '', includeContent: false },
 };
 

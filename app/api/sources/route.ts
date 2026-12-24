@@ -19,7 +19,8 @@ const sourceSchema = z.object({
   book: z.string().min(1),
   label: z.string().min(1),
   path: z.string().min(1),
-  index: z.number().int(),
+  bookIndex: z.number().int().min(0),
+  sourceIndex: z.number().int().min(0),
 });
 
 const bodySchema = z.object({

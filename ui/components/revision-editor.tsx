@@ -13,7 +13,11 @@ import { ImageNodeExtension } from '@/ui/extensions/image-node';
 import { TableExtensions } from '@/ui/extensions/table';
 import { ImageUploadButton } from './tiptap-editor/image-upload-button';
 import { useEditorState } from '@/ui/hooks/use-editor-state';
-import type { SnapshotTag, ReferenceTag } from '@/ui/hooks/use-editor-state';
+import type {
+  SnapshotTag,
+  ReferenceTag,
+  SourceSnapshotItem,
+} from '@/ui/hooks/use-editor-state';
 import { useEditorPanels } from '@/ui/hooks/use-editor-panels';
 import { useSources } from '@/ui/hooks/use-sources';
 import { useAutoSave } from '@/ui/hooks/use-auto-save';
@@ -36,7 +40,7 @@ interface RevisionEditorProps {
   initialTitle: string;
   initialContent: unknown;
   initialAbstractTopics?: SnapshotTag[];
-  initialAbstractSources?: SnapshotTag[];
+  initialAbstractSources?: SourceSnapshotItem[];
   initialAbstractSages?: SnapshotTag[];
   initialAbstractReferences?: ReferenceTag[];
   status: string;

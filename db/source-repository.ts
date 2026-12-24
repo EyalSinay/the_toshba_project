@@ -5,7 +5,11 @@ export interface DbSource {
   book: string;
   label: string;
   path: string;
-  index: number;
+  // Identical across every Source in the same book; first level of the
+  // (bookIndex, sourceIndex) composite ordering used everywhere.
+  bookIndex: number;
+  // 0-based position of this Source within its book.
+  sourceIndex: number;
 }
 
 export interface CreateSourceInput {
@@ -13,7 +17,8 @@ export interface CreateSourceInput {
   book: string;
   label: string;
   path: string;
-  index: number;
+  bookIndex: number;
+  sourceIndex: number;
 }
 
 const SOURCE_SELECT = {
@@ -21,22 +26,23 @@ const SOURCE_SELECT = {
   book: true,
   label: true,
   path: true,
-  index: true,
+  bookIndex: true,
+  sourceIndex: true,
 } as const;
 
 export async function listSources(): Promise<DbSource[]> {
   return prisma.source.findMany({
     select: SOURCE_SELECT,
-    orderBy: { index: 'asc' },
+    orderBy: [{ bookIndex: 'asc' }, { sourceIndex: 'asc' }],
   });
 }
 
 export async function listDistinctBooks(): Promise<string[]> {
   const rows = await prisma.source.findMany({
-    select: { book: true },
+    select: { book: true, bookIndex: true },
     distinct: ['book'],
-    orderBy: { book: 'asc' },
   });
+  rows.sort((a, b) => a.bookIndex - b.bookIndex);
   return rows.map((r) => r.book);
 }
 

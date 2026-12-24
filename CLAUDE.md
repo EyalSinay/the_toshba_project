@@ -170,7 +170,8 @@ Fallback (IMPORTANT):
 - currentRevisionId
 - createdAt
 - updatedAt — bumped manually on every approved-snapshot swap (new revision approved OR approved minor change). NOT Prisma `@updatedAt` — we want the timestamp to reflect *approved-content* changes, not arbitrary row writes. Powers the "last modified" column on the `/articles` table.
-- minSourceIndex — denormalized cache of the lowest `Source.index` across the current snapshot's `sourcesSnapshot` (null when the article has no sources). Maintained alongside `updatedAt` so the `/articles` table can sort by sources without scanning JSON or joining the `Source` table.
+- minBookIndex — denormalized cache of the lowest `bookIndex` across the current snapshot's `sourcesSnapshot` (null when the article has no sources). First level of the composite "מקורות" sort.
+- minStartSourceIndex — among entries that share `minBookIndex`, the lowest `startSourceIndex`. Second level of the composite sort. Both columns are bumped alongside `updatedAt` and live behind a single composite index.
 - createdByUserId
 - sourcesSnapshot (copied from current revision)
 - topicsSnapshot (copied from current revision)
@@ -299,30 +300,61 @@ Fields:
 - book
 - label
 - path (Sefaria API path)
-- index (for sorting)
+- bookIndex (same value for every Source in the same book; first level of the composite ordering)
+- sourceIndex (0-based position within the book; second level)
+
+Sort order is `(bookIndex ASC, sourceIndex ASC)`. The upload script
+(`D:\Eyal\sefaria_indexes\upload_sources.js`) sets `bookIndex` from the
+book's file-position in `books_selection.json` and `sourceIndex` as a
+0-based counter per book.
 
 ### Loader endpoint
 
 `POST /api/sources` is the **only** write surface for the `Source` table — there is no user-facing UI for creating, editing, or deleting sources.
 
 - **Auth:** `Authorization: Bearer <secret>` header. The secret is read from `process.env.SOURCES_ADMIN_SECRET`. Missing/incorrect token → 401. Missing env var → 500.
-- **Body:** `{ sources: [{ id?, book, label, path, index }, ...] }` (Zod-validated). `id` is optional; supplying it allows idempotent re-runs (re-inserting the same `id` is silently skipped via `createMany skipDuplicates: true`). When omitted, a fresh cuid is generated and re-runs will create duplicates — callers that want idempotency MUST supply stable ids.
+- **Body:** `{ sources: [{ id?, book, label, path, bookIndex, sourceIndex }, ...] }` (Zod-validated). `id` is optional; supplying it allows idempotent re-runs (re-inserting the same `id` is silently skipped via `createMany skipDuplicates: true`). When omitted, a fresh cuid is generated and re-runs will create duplicates — callers that want idempotency MUST supply stable ids.
 - **Response:** `{ inserted: number }` with HTTP 201.
 - **Cache:** the GET endpoint serves from an in-process memory cache in `lib/sources-cache.ts` (Next.js `unstable_cache` is unusable here — the serialized table exceeds its 2MB per-entry limit). On successful POST, the handler clears the cache so subsequent reads see the new rows. The admin endpoint `POST /api/admin/cache/reset-sources` exposes the same invalidation for manual use.
 
-Trigger: UI button or Shift+2. Searchable select shows sources by label.
+### Range citations + word focus
 
-Behavior:
-- On selection: `[n]` citation marker inserted at cursor (Wikipedia-style). Footer entry appended with number + label
-- Numbering reflects document order (top to bottom)
-- On hover over citation: fetch source text from **Sefaria API** using source's `path`, display in tooltip
-- On insert: added to sourcesSnapshot. On delete: removed from snapshot
-- **Abstract support:** separate button adds source to sourcesSnapshot without inserting a citation into the body
-- **Sidebar panel:** always visible next to editor, shows all current sources with delete option. Deleting a non-abstract source also removes all of its citation nodes from the body (numbering of the remaining footnotes shifts accordingly). Abstract sources appear only in the sidebar and not in the numbered footer.
+A citation is a **range** — it points to one or more consecutive sources in the same book, plus a word-level focus inside that range.
+
+- Trigger: UI button or Shift+2. The two-pane picker opens.
+- **Right pane:** searchable list of sources. First click sets `start`; second click (in the same book, with `sourceIndex >= start.sourceIndex`) sets `end`. End is optional (single-source range). An "אפס בחירה" button resets.
+- **Left pane:** the loaded text of the range, fetched from Sefaria (300ms debounce after picker change), rendered as per-word `<span>`s with `data-source-id` / `data-source-index` / `data-word-index` attributes. The user drags to select a word range; mid-word DOM positions snap outward (whole-word atoms). "בחר הכל" / "נקה בחירה" buttons.
+- **Trim:** if the user picks sources A–E but selects words only in B and D, the final citation's range is trimmed to B–D automatically (driven by the word-selection endpoints).
+- Word selection is **required** before confirming.
+- On hover over a citation badge / sidebar entry: the tooltip loads the entire range and highlights the selected words.
+- **Abstract support:** an abstract source uses the same picker; the difference is that it is NOT inserted into the body — only appended to `sourcesSnapshot`.
+- **Sidebar panel:** shows every range entry once (deduped by composite key). Deleting an in-body entry removes every body citation with the matching composite key; numbering of the remaining footnotes shifts automatically.
+
+Display label is generated by `lib/source-range-label.ts` using the longest common prefix ending at a natural boundary (` `, `׳`, `״`, `:`, `,`). Examples:
+
+- `בראשית א׳:א׳` + `בראשית א׳:ג׳` → `בראשית א׳:א׳-ג׳`
+- `בראשית א׳:כט` + `בראשית ב׳:ה׳` → `בראשית א׳:כט-ב׳:ה׳`
 
 ### sourcesSnapshot entry shape
 
-Each entry in a revision's / article's `sourcesSnapshot` JSON array has the shape `{ id, label, book, index }`. `book` and `index` are denormalized from the `Source` table at write time so the `/articles` table can sort by `Source.index` and filter by `Source.book` without joining the `Source` table for every query. Pre-2026-05-20 snapshots that predate this denormalization are backfilled by `scripts/backfill-source-snapshots.ts`.
+Each entry in a revision's / article's `sourcesSnapshot` JSON array carries the full citation range:
+
+```jsonc
+{
+  "id":               "<startSourceId>:<startWordIndex>-<endSourceId>:<endWordIndex>",
+  "label":            "בראשית א׳:א׳-ג׳",
+  "book":             "בראשית",
+  "bookIndex":        0,
+  "startSourceId":    "sefaria:Genesis.1.1",
+  "startSourceIndex": 0,
+  "startWordIndex":   0,
+  "endSourceId":      "sefaria:Genesis.1.3",
+  "endSourceIndex":   2,
+  "endWordIndex":     5
+}
+```
+
+`id` is the deterministic composite key — it is also the citation node's de-dup key (so two citations of the exact same range share the same `[n]` number). `book`, `bookIndex`, and the start/end source/word indexes are denormalized at write time so the `/articles` table can sort by `(minBookIndex, minStartSourceIndex)` and filter by source-containment (`jsonb_path_exists @?`) without joining the `Source` table for every query.
 
 ### Books list endpoint
 
@@ -398,7 +430,7 @@ No per-image status indicator is shown in the body to the owner. The `RevisionIm
 
 While writing content, user can insert:
 
-- Sources using Shift+2 or UI button → searchable select, inserts `[n]` citation or abstract
+- Sources using Shift+2 or UI button → two-pane picker (source-list right, range text + word selection left). User picks a start source, optionally an end source (same book, `sourceIndex >= start`), then drags to select a word range in the loaded text. Inserts `[n]` citation or abstract; the citation's de-dup key is the composite range key.
 - Topics using Shift+3 or UI button → combobox, inserts inline or abstract
 - References using Shift+4 or UI button → searchable select of articles, inserts link or abstract
 - Sages using Shift+5 or UI button → combobox, inserts inline or abstract
@@ -620,7 +652,7 @@ The `/articles` page renders all approved articles in a table whose state — so
 | Column | Source | Sort key | Filter |
 |--------|--------|----------|--------|
 | כותרת | `Article.title` | alphabetical | — |
-| מקורות | snapshot's `sourcesSnapshot` (labels joined) | `Article.minSourceIndex` (lowest `Source.index` in the snapshot) | by `Source.book` (multi-select) |
+| מקורות | snapshot's `sourcesSnapshot` (labels joined) | `(Article.minBookIndex, Article.minStartSourceIndex)` — composite, book first | (1) by `Source.book` (multi-select), AND (2) by specific source-id (typeahead, OR within selection; matches any range that contains the source) |
 | נושאים | snapshot's `topicsSnapshot` (texts joined) | `jsonb_array_length(topicsSnapshot)` — count of topics | by topic id (multi-select, search-as-you-type) |
 | חכמים | snapshot's `sagesSnapshot` (texts joined) | `jsonb_array_length(sagesSnapshot)` — count of sages | by sage id (multi-select, search-as-you-type) |
 | זמן שינוי אחרון | `Article.updatedAt` | by timestamp | — |
@@ -632,18 +664,27 @@ The `/articles` page renders all approved articles in a table whose state — so
 - Quick search box matches `Article.title` (case-insensitive `ILIKE`). When the "כולל תוכן" checkbox is on, the match also runs against the current revision's `content` JSON serialized as text. The search box acts as an additional filter — combined with the other column filters via `AND`.
 - The default direction per column:
   - title — ASC
-  - sources (`minSourceIndex`) — ASC, NULLS LAST
+  - sources (`minBookIndex`, then `minStartSourceIndex`) — ASC, NULLS LAST
   - topics — DESC (most topics first)
   - sages — DESC
   - updatedAt — DESC
 - All NULL sort keys are pushed to the end regardless of direction (`NULLS LAST`).
 
-## Books filter UX
+## Sources filter UX
 
-- Opens from the מקורות column header. The list of books is fetched once from `GET /api/sources/books` and cached client-side for the page lifecycle.
+Single popover under the מקורות column header with two stacked sections (AND semantics across sections; OR within each):
+
+**Section 1 — ספר.**
+- The list of books is fetched once from `GET /api/sources/books` and cached client-side for the page lifecycle.
 - Multi-select with checkbox per book + a local search box (substring filter over the list).
 - "סמן הכל" selects all visible (post-search-filter) books; "נקה" clears the selection.
-- Selecting multiple books filters articles whose `sourcesSnapshot` contains an entry with ANY of the selected `book` values (OR semantics). Implemented server-side via Postgres `@>` containment queries backed by a GIN index on `ArticleSnapshot.sourcesSnapshot`.
+- Selecting multiple books filters articles whose `sourcesSnapshot` contains an entry with ANY of the selected `book` values. Implemented server-side via Postgres `@>` containment queries backed by a GIN(`jsonb_path_ops`) index on `ArticleSnapshot.sourcesSnapshot`.
+
+**Section 2 — מקור ספציפי.**
+- Typeahead input over the in-memory sources cache (top 50 matches, normalized Hebrew punctuation).
+- Selected sources are shown as chips at the top of the section.
+- An article matches if ANY of its snapshot ranges **contains** the selected source — i.e. `range.bookIndex == X.bookIndex AND range.startSourceIndex <= X.sourceIndex <= range.endSourceIndex`. The server resolves the source id → `(bookIndex, sourceIndex)` via the sources cache and emits one `jsonb_path_exists @?` condition per selected source (OR-joined). Same GIN index supports this operator.
+- The view config stores both `{ id, text }` per chip; the server filtering uses `id` only.
 
 ## Topics / Sages filter UX
 
@@ -672,9 +713,10 @@ Fields:
 {
   "sort":     { "col": "updatedAt" | "title" | "sources" | "topics" | "sages",
                 "dir": "asc" | "desc" },
-  "filters":  { "books":  ["string", ...],
-                "topics": [{ "id": "string", "text": "string" }, ...],
-                "sages":  [{ "id": "string", "text": "string" }, ...] },
+  "filters":  { "books":   ["string", ...],
+                "topics":  [{ "id": "string", "text": "string" }, ...],
+                "sages":   [{ "id": "string", "text": "string" }, ...],
+                "sources": [{ "id": "string", "text": "string" }, ...] },
   "search":   { "text": "string", "includeContent": false }
 }
 ```
@@ -690,7 +732,7 @@ Mutations:
 
 There is a synthetic "ברירת מחדל" view shown to every user (including unauthenticated). It is **not** stored in the DB — it is the sentinel for `UserSettings.activeTableViewId === null`.
 
-- Default config: `{ sort: { col: 'updatedAt', dir: 'desc' }, filters: { books: [], topics: [], sages: [] }, search: { text: '', includeContent: false } }`.
+- Default config: `{ sort: { col: 'updatedAt', dir: 'desc' }, filters: { books: [], topics: [], sages: [], sources: [] }, search: { text: '', includeContent: false } }`.
 - Anonymous users always sit on the default view and cannot save.
 - Logged-in users on the default view who change sort / filter / search are tracked as **dirty**; a "💾 שמור כמבט חדש" button appears that opens a dialog to name and persist the current config as a new TableView (which then becomes active). The dirty state is local to the session — refreshing the page returns to clean default.
 
@@ -717,7 +759,7 @@ Fields:
 - Table-mode params (any of these triggers the new code path):
   - `sort` ∈ {title, sources, topics, sages, updatedAt}
   - `dir` ∈ {asc, desc}
-  - `books`, `topicIds`, `sageIds` — comma-separated lists
+  - `books`, `topicIds`, `sageIds`, `sourceIds` — comma-separated lists. `sourceIds` is resolved server-side via the sources cache to `(bookIndex, sourceIndex)` tuples and applied as `jsonb_path_exists @?` containment checks (article matches when any of its range entries covers the requested source).
   - `searchInContent` ∈ {`"1"`, `"true"`}
 - In table mode, `cursor` is interpreted as an integer offset (offset-pagination). The response includes `{ items, nextCursor, total }`; `nextCursor` is the next offset as a string or `null` when the page is the last.
 

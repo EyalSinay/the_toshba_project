@@ -10,7 +10,7 @@ import { findRevisionById, updateRevisionContent } from '@/db/revision-repositor
 import { updateArticleCurrentRevision } from '@/db/article-repository';
 import { createAuditLog } from '@/db/audit-log-repository';
 import { createNotification } from '@/db/notification-repository';
-import { extractMinSourceIndex } from '@/domain/article/snapshot-stats';
+import { extractMinBookAndSourceIndex } from '@/domain/article/snapshot-stats';
 
 interface SnapshotFields {
   sourcesSnapshot?: unknown;
@@ -67,12 +67,16 @@ export async function approveMinorChange(input: ApproveMinorChangeInput): Promis
         if (revision.articleId && revision.article) {
           const updatedRevision = await findRevisionById(request.revisionId);
           if (updatedRevision) {
+            const { minBookIndex, minStartSourceIndex } = extractMinBookAndSourceIndex(
+              updatedRevision.snapshot.sourcesSnapshot,
+            );
             await updateArticleCurrentRevision(
               revision.articleId,
               updatedRevision.id,
               updatedRevision.snapshotId,
               updatedRevision.title,
-              extractMinSourceIndex(updatedRevision.snapshot.sourcesSnapshot),
+              minBookIndex,
+              minStartSourceIndex,
             );
           }
         }

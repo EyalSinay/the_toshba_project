@@ -2,14 +2,26 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import type { Editor } from '@tiptap/core';
-import { getCitationList, getCitationNumbers } from '@/ui/extensions/source-citation';
+import {
+  getCitationList,
+  getCitationNumbers,
+  type CitationRange,
+} from '@/ui/extensions/source-citation';
 import type { DbSourceItem } from './use-sources';
+import { buildSourceRangeLabel } from '@/lib/source-range-label';
 
+/**
+ * A row in the in-body sources list (sidebar bottom panel). Identified by
+ * the citation's composite range key — duplicate citations with the same
+ * key share a single row, with the [n] of their first occurrence.
+ */
 export interface BodySourceItem {
+  /** Composite range key — also the snapshot-entry id. */
   id: string;
   label: string;
   number: number;
-  path?: string;
+  /** Full citation range — passed to the sidebar tooltip. */
+  range: CitationRange;
 }
 
 export interface SnapshotTag {
@@ -23,13 +35,22 @@ export interface ReferenceTag {
   title: string;
 }
 
+/**
+ * Snapshot entry for sources in the editor — mirrors the shape stored in
+ * `Article.snapshot.sourcesSnapshot` (see `SourceSnapshotEntry` in
+ * lib/derive-abstract-entries.ts). `id` is the composite range key.
+ */
 export interface SourceSnapshotItem {
   id: string;
   label: string;
-  // Denormalized at write time from the Source table so the /articles list
-  // can sort by Source.index and filter by Source.book against the snapshot.
-  book?: string;
-  index?: number;
+  book: string;
+  bookIndex: number;
+  startSourceId: string;
+  startSourceIndex: number;
+  startWordIndex: number;
+  endSourceId: string;
+  endSourceIndex: number;
+  endWordIndex: number;
 }
 
 export interface EditorSnapshot {
@@ -40,6 +61,36 @@ export interface EditorSnapshot {
   contentLength: number;
 }
 
+function buildEntryFromRange(
+  range: {
+    bookIndex: number;
+    startSourceId: string;
+    startSourceIndex: number;
+    startWordIndex: number;
+    endSourceId: string;
+    endSourceIndex: number;
+    endWordIndex: number;
+  },
+  sources: DbSourceItem[],
+): SourceSnapshotItem | null {
+  const startSrc = sources.find((s) => s.id === range.startSourceId);
+  const endSrc = sources.find((s) => s.id === range.endSourceId);
+  if (!startSrc || !endSrc) return null;
+  const id = `${range.startSourceId}:${range.startWordIndex}-${range.endSourceId}:${range.endWordIndex}`;
+  return {
+    id,
+    label: buildSourceRangeLabel(startSrc.label, endSrc.label),
+    book: startSrc.book,
+    bookIndex: range.bookIndex,
+    startSourceId: range.startSourceId,
+    startSourceIndex: range.startSourceIndex,
+    startWordIndex: range.startWordIndex,
+    endSourceId: range.endSourceId,
+    endSourceIndex: range.endSourceIndex,
+    endWordIndex: range.endWordIndex,
+  };
+}
+
 function deriveBodySourcesFromDoc(
   editor: Editor,
   sources: DbSourceItem[],
@@ -47,15 +98,15 @@ function deriveBodySourcesFromDoc(
   const { citations, numbers } = getCitationNumbers(editor.state.doc);
   const seen = new Map<string, BodySourceItem>();
   citations.forEach((c, i) => {
-    if (c.sourceId === 'missing') return;
-    if (seen.has(c.sourceId)) return;
-    const src = sources.find((s) => s.id === c.sourceId);
-    if (!src) return;
-    seen.set(c.sourceId, {
-      id: src.id,
-      label: src.label,
+    if (!c.range) return; // skip missing citations
+    if (seen.has(c.key)) return;
+    const entry = buildEntryFromRange(c.range, sources);
+    if (!entry) return;
+    seen.set(c.key, {
+      id: c.key,
+      label: entry.label,
       number: numbers[i],
-      path: src.path,
+      range: c.range,
     });
   });
   return Array.from(seen.values());
@@ -65,7 +116,7 @@ function deriveSnapshotFromDoc(
   editor: Editor,
   sources: DbSourceItem[],
   abstractTopics: SnapshotTag[],
-  abstractSources: SnapshotTag[],
+  abstractSources: SourceSnapshotItem[],
   abstractSages: SnapshotTag[],
   abstractReferences: ReferenceTag[],
 ): EditorSnapshot {
@@ -105,36 +156,18 @@ function deriveSnapshotFromDoc(
     if (!refsMap.has(r.articleId)) refsMap.set(r.articleId, r);
   }
 
-  // Build sourcesSnapshot from citations in document order (real sources only).
-  // Each entry is enriched with book + index from the Source table so the
-  // /articles list view can sort/filter without joining the Source table.
+  // Build sourcesSnapshot from range citations in document order.
   const citations = getCitationList(doc);
   const sourcesMap = new Map<string, SourceSnapshotItem>();
   for (const c of citations) {
-    if (c.sourceId === 'missing') continue;
-    if (sourcesMap.has(c.sourceId)) continue;
-    const src = sources.find((s) => s.id === c.sourceId);
-    if (src) {
-      sourcesMap.set(c.sourceId, {
-        id: src.id,
-        label: src.label,
-        book: src.book,
-        index: src.index,
-      });
-    }
+    if (!c.range) continue; // missing citations don't go into the snapshot
+    if (sourcesMap.has(c.key)) continue;
+    const entry = buildEntryFromRange(c.range, sources);
+    if (entry) sourcesMap.set(c.key, entry);
   }
-  // Merge abstract sources. Look up book/index from the Source table; fall
-  // back to just label if the source has been removed since the abstract was
-  // added (rare — sources are only deleted via the admin loader).
+  // Merge abstract sources — full range entries, deduped by composite key.
   for (const s of abstractSources) {
-    if (sourcesMap.has(s.id)) continue;
-    const src = sources.find((row) => row.id === s.id);
-    sourcesMap.set(
-      s.id,
-      src
-        ? { id: src.id, label: src.label, book: src.book, index: src.index }
-        : { id: s.id, label: s.text },
-    );
+    if (!sourcesMap.has(s.id)) sourcesMap.set(s.id, s);
   }
 
   const contentLength = editor.getText().length;
@@ -152,12 +185,14 @@ export function useEditorState(
   editor: Editor | null,
   sources: DbSourceItem[],
   initialAbstractTopics: SnapshotTag[] = [],
-  initialAbstractSources: SnapshotTag[] = [],
+  initialAbstractSources: SourceSnapshotItem[] = [],
   initialAbstractSages: SnapshotTag[] = [],
   initialAbstractReferences: ReferenceTag[] = [],
 ) {
   const [abstractTopics, setAbstractTopics] = useState<SnapshotTag[]>(initialAbstractTopics);
-  const [abstractSources, setAbstractSources] = useState<SnapshotTag[]>(initialAbstractSources);
+  const [abstractSources, setAbstractSources] = useState<SourceSnapshotItem[]>(
+    initialAbstractSources,
+  );
   const [abstractSages, setAbstractSages] = useState<SnapshotTag[]>(initialAbstractSages);
   const [abstractReferences, setAbstractReferences] = useState<ReferenceTag[]>(
     initialAbstractReferences,
@@ -206,8 +241,8 @@ export function useEditorState(
     setAbstractTopics((prev) => (prev.find((t) => t.id === tag.id) ? prev : [...prev, tag]));
   }, []);
 
-  const addAbstractSource = useCallback((tag: SnapshotTag) => {
-    setAbstractSources((prev) => (prev.find((s) => s.id === tag.id) ? prev : [...prev, tag]));
+  const addAbstractSource = useCallback((item: SourceSnapshotItem) => {
+    setAbstractSources((prev) => (prev.find((s) => s.id === item.id) ? prev : [...prev, item]));
   }, []);
 
   const addAbstractSage = useCallback((tag: SnapshotTag) => {

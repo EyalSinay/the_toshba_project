@@ -13,6 +13,7 @@ import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
 } from '@/lib/pagination';
+import { getCachedSources } from '@/lib/sources-cache';
 
 const sortSchema = z.enum(['title', 'sources', 'topics', 'sages', 'updatedAt']);
 const dirSchema = z.enum(['asc', 'desc']);
@@ -40,6 +41,7 @@ export async function GET(request: NextRequest) {
     const books = parseList(url.searchParams.get('books'));
     const topicIds = parseList(url.searchParams.get('topicIds'));
     const sageIds = parseList(url.searchParams.get('sageIds'));
+    const sourceIds = parseList(url.searchParams.get('sourceIds'));
     const searchInContent = isBool(url.searchParams.get('searchInContent'));
     const isTableMode =
       sortRaw !== null ||
@@ -47,6 +49,7 @@ export async function GET(request: NextRequest) {
       books !== undefined ||
       topicIds !== undefined ||
       sageIds !== undefined ||
+      sourceIds !== undefined ||
       searchInContent;
 
     if (!isTableMode) {
@@ -67,6 +70,19 @@ export async function GET(request: NextRequest) {
       dir = parsed.data;
     }
 
+    // Resolve sourceIds → (bookIndex, sourceIndex) via the in-memory sources
+    // cache. Unknown ids are silently dropped — caller may have stale chips.
+    let sourceRefs: Array<{ bookIndex: number; sourceIndex: number }> | undefined;
+    if (sourceIds && sourceIds.length > 0) {
+      const cached = await getCachedSources();
+      const byId = new Map(cached.map((s) => [s.id, s]));
+      sourceRefs = sourceIds
+        .map((id) => byId.get(id))
+        .filter((row): row is NonNullable<typeof row> => !!row)
+        .map((row) => ({ bookIndex: row.bookIndex, sourceIndex: row.sourceIndex }));
+      if (sourceRefs.length === 0) sourceRefs = undefined;
+    }
+
     // Cursor in table mode is just the offset as a string.
     const offset = cursor ? Math.max(parseInt(cursor, 10) || 0, 0) : 0;
     const safeLimit = Math.min(Math.max(limit, 1), MAX_PAGE_SIZE) || DEFAULT_PAGE_SIZE;
@@ -81,6 +97,7 @@ export async function GET(request: NextRequest) {
       books,
       topicIds,
       sageIds,
+      sourceRefs,
     });
 
     const nextOffset = offset + items.length;

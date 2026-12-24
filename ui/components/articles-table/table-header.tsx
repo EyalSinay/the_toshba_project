@@ -58,7 +58,7 @@ export function ArticlesTableHeader({ config, onChange }: Props) {
               type="button"
               className="flex items-center gap-1"
               onClick={() => toggleSort('sources', 'asc')}
-              title="סדר לפי index של המקור הנמוך ביותר"
+              title="סדר לפי ספר ואז לפי מקור התחלה"
             >
               <span>מקורות</span>
               <SortIndicator active={config.sort.col === 'sources'} dir={config.sort.dir} />
@@ -67,17 +67,29 @@ export function ArticlesTableHeader({ config, onChange }: Props) {
               type="button"
               className="rounded px-1.5 py-0.5 text-xs text-gray-500 hover:bg-gray-200"
               onClick={() => setOpen(open === 'books' ? null : 'books')}
-              title="סנן לפי ספר"
+              title="סנן לפי ספר או לפי מקור ספציפי"
             >
               🔍
-              <FilterBadge count={config.filters.books.length} />
+              <FilterBadge
+                count={config.filters.books.length + config.filters.sources.length}
+              />
             </button>
           </div>
           <BookFilterPopover
             open={open === 'books'}
             onClose={() => setOpen(null)}
-            selected={config.filters.books}
-            onChange={(books) => onChange({ ...config, filters: { ...config.filters, books } })}
+            selectedBooks={config.filters.books}
+            selectedSources={config.filters.sources}
+            onChange={(next) =>
+              onChange({
+                ...config,
+                filters: {
+                  ...config.filters,
+                  books: next.books,
+                  sources: next.sources,
+                },
+              })
+            }
           />
         </th>
 

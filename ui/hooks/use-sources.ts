@@ -7,7 +7,8 @@ export interface DbSourceItem {
   book: string;
   label: string;
   path: string;
-  index: number;
+  bookIndex: number;
+  sourceIndex: number;
 }
 
 // Module-level cache — fetched once per page lifecycle
