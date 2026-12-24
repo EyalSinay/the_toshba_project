@@ -1,36 +1,30 @@
 'use client';
 
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ErrorText } from '@/ui/components/error-text';
+import { useAction } from '@/ui/hooks/use-action';
+import { api } from '@/ui/lib/api';
 
 export function NewRevisionButton() {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
+  const { pending, error, run } = useAction();
 
-  async function handleClick() {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/revisions', {
+  function handleClick() {
+    void run(async () => {
+      const { revisionId } = await api<{ revisionId: string }>('/api/revisions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'מאמר חדש ללא שם' }),
+        body: { title: 'מאמר חדש ללא שם' },
       });
-      if (res.ok) {
-        const json = await res.json();
-        router.push(`/revisions/${json.data.revisionId}/edit`);
-      }
-    } finally {
-      setLoading(false);
-    }
+      router.push(`/revisions/${revisionId}/edit`);
+    });
   }
 
   return (
-    <button
-      onClick={handleClick}
-      disabled={loading}
-      className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-    >
-      {loading ? 'יוצר...' : 'הצע מאמר חדש'}
-    </button>
+    <>
+      <ErrorText>{error}</ErrorText>
+      <button type="button" onClick={handleClick} disabled={pending} className="btn btn-primary">
+        {pending ? 'יוצר…' : 'הצע מאמר חדש'}
+      </button>
+    </>
   );
 }

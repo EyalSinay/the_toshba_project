@@ -1,53 +1,54 @@
-type BadgeVariant = 'green' | 'yellow' | 'red' | 'gray' | 'blue';
+import { IMAGE_STATUS_LABELS, USER_ROLE_LABELS } from '@/domain/labels';
 
-const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  green: 'bg-green-100 text-green-800',
-  yellow: 'bg-yellow-100 text-yellow-800',
-  red: 'bg-red-100 text-red-800',
-  gray: 'bg-gray-100 text-gray-700',
+const VARIANT_CLASSES = {
+  green: 'bg-green-100 text-green-900',
+  yellow: 'bg-amber-100 text-amber-900',
+  red: 'bg-red-100 text-red-900',
+  gray: 'bg-gray-200 text-gray-700',
   blue: 'bg-blue-100 text-blue-800',
-};
+} as const;
 
-const USER_STATUS_LABELS: Record<string, { label: string; variant: BadgeVariant }> = {
-  VerifiedUser: { label: 'מאומת', variant: 'green' },
-  PendingVerification: { label: 'ממתין לאימות', variant: 'yellow' },
-};
+type Variant = keyof typeof VARIANT_CLASSES;
+type BadgeType = 'userStatus' | 'userRole' | 'requestStatus' | 'imageStatus';
 
-const USER_ROLE_LABELS: Record<string, { label: string; variant: BadgeVariant }> = {
-  Admin: { label: 'מנהל מערכת', variant: 'red' },
-  Moderator: { label: 'מנהל תוכן', variant: 'blue' },
-  Senior: { label: 'מנהל בכיר', variant: 'blue' },
-  User: { label: 'משתמש', variant: 'gray' },
-};
-
-const REQUEST_STATUS_LABELS: Record<string, { label: string; variant: BadgeVariant }> = {
-  Draft: { label: 'טיוטה', variant: 'gray' },
-  Pending: { label: 'ממתין', variant: 'yellow' },
-  Approved: { label: 'אושר', variant: 'green' },
-  Rejected: { label: 'נדחה', variant: 'red' },
-  Obsolete: { label: 'מיושן', variant: 'gray' },
+const BADGES: Record<BadgeType, Record<string, { label: string; variant: Variant }>> = {
+  userStatus: {
+    VerifiedUser: { label: 'מאומת', variant: 'green' },
+    PendingVerification: { label: 'ממתין לאימות', variant: 'yellow' },
+  },
+  userRole: {
+    Admin: { label: USER_ROLE_LABELS.Admin, variant: 'red' },
+    Moderator: { label: USER_ROLE_LABELS.Moderator, variant: 'blue' },
+    Senior: { label: USER_ROLE_LABELS.Senior, variant: 'blue' },
+    User: { label: USER_ROLE_LABELS.User, variant: 'gray' },
+  },
+  requestStatus: {
+    Draft: { label: 'טיוטה', variant: 'gray' },
+    Pending: { label: 'ממתין', variant: 'yellow' },
+    Approved: { label: 'אושר', variant: 'green' },
+    Rejected: { label: 'נדחה', variant: 'red' },
+    Obsolete: { label: 'מיושן', variant: 'gray' },
+    Current: { label: 'נוכחית', variant: 'blue' },
+  },
+  imageStatus: {
+    PendingApproval: { label: IMAGE_STATUS_LABELS.PendingApproval, variant: 'yellow' },
+    Approved: { label: IMAGE_STATUS_LABELS.Approved, variant: 'green' },
+    Rejected: { label: IMAGE_STATUS_LABELS.Rejected, variant: 'red' },
+  },
 };
 
 interface StatusBadgeProps {
-  type: 'userStatus' | 'userRole' | 'requestStatus';
+  type: BadgeType;
   value: string;
 }
 
 export function StatusBadge({ type, value }: StatusBadgeProps) {
-  const map =
-    type === 'userStatus'
-      ? USER_STATUS_LABELS
-      : type === 'userRole'
-        ? USER_ROLE_LABELS
-        : REQUEST_STATUS_LABELS;
-
-  const config = map[value] ?? { label: value, variant: 'gray' as BadgeVariant };
-
+  const { label, variant } = BADGES[type][value] ?? { label: value, variant: 'gray' };
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${VARIANT_CLASSES[config.variant]}`}
+      className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${VARIANT_CLASSES[variant]}`}
     >
-      {config.label}
+      {label}
     </span>
   );
 }

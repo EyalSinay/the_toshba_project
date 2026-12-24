@@ -2,203 +2,116 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import type { EditFreshnessResult } from '@/application/revision/check-edit-freshness';
+import { revisionEditPath } from '@/lib/revision-paths';
+import { useAction } from '@/ui/hooks/use-action';
+import { api } from '@/ui/lib/api';
 import { ConfirmDialog } from './confirm-dialog';
+import { ErrorText } from './error-text';
 
 interface EditRevisionButtonProps {
   revisionId: string;
-  editUrl: string;
+  articleSlug: string | null;
   className?: string;
-  label?: string;
 }
 
-interface EditCheckResult {
-  editable: boolean;
-  currentStatus: string;
-  reason?: string;
-  articleSlug?: string;
-  hasPendingMcr: boolean;
-  pendingMcrId: string | null;
-  agreementCount: number;
-}
+const NOT_EDITABLE_MESSAGES: Record<string, string> = {
+  approved: 'הגרסה אושרה והפכה למאמר.',
+  rejected: 'הגרסה נדחתה.',
+  obsolete: 'הגרסה התיישנה, כי הצעה מתחרה אושרה.',
+};
 
+/**
+ * Checks the revision's state right before editing: a pending revision loses
+ * its agreements when edited, so its author chooses how to go on.
+ */
 export function EditRevisionButton({
   revisionId,
-  editUrl,
-  className,
-  label = 'ערוך',
+  articleSlug,
+  className = 'btn btn-primary btn-sm',
 }: EditRevisionButtonProps) {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [checkResult, setCheckResult] = useState<EditCheckResult | null>(null);
+  const [check, setCheck] = useState<EditFreshnessResult | null>(null);
+  const { pending, error, run } = useAction();
 
-  // Dialog states
-  const [showStaleDialog, setShowStaleDialog] = useState(false);
-  const [showPendingDialog, setShowPendingDialog] = useState(false);
-  const [showMcrDialog, setShowMcrDialog] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
+  const location = { id: revisionId, article: articleSlug ? { slug: articleSlug } : null };
+  const close = () => setCheck(null);
 
-  async function handleClick() {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/revisions/${revisionId}/edit-check`);
-      if (!res.ok) return;
-      const json = await res.json();
-      const result: EditCheckResult = json.data;
-      setCheckResult(result);
-
-      if (!result.editable) {
-        setShowStaleDialog(true);
-        return;
+  function handleClick() {
+    void run(async () => {
+      const result = await api<EditFreshnessResult>(`/api/revisions/${revisionId}/edit-check`);
+      if (result.editable && result.currentStatus === 'Draft') {
+        router.push(revisionEditPath(location));
+      } else {
+        setCheck(result);
       }
-
-      if (result.currentStatus === 'Draft') {
-        router.push(editUrl);
-        return;
-      }
-
-      if (result.currentStatus === 'Pending') {
-        if (result.hasPendingMcr) {
-          setShowMcrDialog(true);
-        } else {
-          setShowPendingDialog(true);
-        }
-      }
-    } finally {
-      setLoading(false);
-    }
+    });
   }
 
-  // --- Actions ---
-
-  async function handleRetractAndEdit() {
-    setActionLoading(true);
-    try {
-      const res = await fetch(`/api/revisions/${revisionId}/retract`, { method: 'POST' });
-      if (!res.ok) return;
-      router.push(editUrl);
-    } finally {
-      setActionLoading(false);
-      setShowPendingDialog(false);
-      setShowMcrDialog(false);
-    }
+  function retractAndEdit() {
+    void run(async () => {
+      await api(`/api/revisions/${revisionId}/retract`, { method: 'POST' });
+      router.push(revisionEditPath(location));
+    });
   }
-
-  function handleCreateMcr() {
-    setShowPendingDialog(false);
-    const separator = editUrl.includes('?') ? '&' : '?';
-    router.push(`${editUrl}${separator}mode=mcr`);
-  }
-
-  function handleEditExistingMcr() {
-    setShowMcrDialog(false);
-    const separator = editUrl.includes('?') ? '&' : '?';
-    router.push(`${editUrl}${separator}mode=mcr&mcrId=${checkResult?.pendingMcrId}`);
-  }
-
-  const staleMessage =
-    checkResult?.reason === 'approved'
-      ? 'הגרסה אושרה והפכה למאמר.'
-      : checkResult?.reason === 'rejected'
-        ? 'הגרסה נדחתה.'
-        : checkResult?.reason === 'obsolete'
-          ? 'הגרסה הפכה למיושנת כיוון שגרסה מתחרה אושרה.'
-          : 'הגרסה אינה ניתנת לעריכה.';
 
   return (
     <>
-      <button
-        onClick={handleClick}
-        disabled={loading}
-        className={
-          className ??
-          'rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50'
-        }
-      >
-        {loading ? '...' : label}
+      <button type="button" onClick={handleClick} disabled={pending} className={className}>
+        {pending && !check ? 'רק רגע…' : 'ערוך'}
       </button>
+      {!check && <ErrorText>{error}</ErrorText>}
 
-      {/* Stale state dialog (section 10) */}
       <ConfirmDialog
-        open={showStaleDialog}
-        onClose={() => setShowStaleDialog(false)}
+        open={check !== null && !check.editable}
+        onClose={close}
         title="לא ניתן לערוך"
         actions={[
-          ...(checkResult?.articleSlug
+          ...(check?.articleSlug
             ? [
                 {
                   label: 'עבור למאמר',
-                  onClick: () => router.push(`/articles/${checkResult.articleSlug}`),
+                  onClick: () => router.push(`/articles/${check.articleSlug}`),
                   variant: 'primary' as const,
                 },
               ]
             : []),
-          { label: 'סגור', onClick: () => setShowStaleDialog(false), variant: 'secondary' },
+          { label: 'סגור', onClick: close, variant: 'secondary' },
         ]}
       >
-        <p>{staleMessage}</p>
-        {checkResult?.articleSlug && (
-          <p className="mt-2 text-xs text-gray-500">
-            שינויים עתידיים צריכים להיעשות דרך תהליך הצעת עדכון במאמר.
-          </p>
-        )}
+        <p>{NOT_EDITABLE_MESSAGES[check?.reason ?? ''] ?? 'הגרסה אינה ניתנת לעריכה.'}</p>
+        {check?.articleSlug && <p className="mt-2">שינויים נוספים מציעים מתוך דף המאמר.</p>}
       </ConfirmDialog>
 
-      {/* Edit Pending dialog - 3 options (section 3) */}
       <ConfirmDialog
-        open={showPendingDialog}
-        onClose={() => setShowPendingDialog(false)}
-        title="עריכת גרסה בהמתנה"
+        open={check !== null && check.editable}
+        onClose={close}
+        title="עריכת גרסה שממתינה לאישור"
         actions={[
           {
-            label: 'כן, החזר את המאמר לטיוטה ואבד את כל ההסכמות',
-            onClick: handleRetractAndEdit,
-            variant: 'danger',
-            disabled: actionLoading,
-          },
-          {
-            label: 'צור בקשה לשינוי מינורי',
-            onClick: handleCreateMcr,
+            label: check?.hasPendingMcr ? 'ערוך את הבקשה הקיימת' : 'צור בקשה לשינוי מינורי',
+            onClick: () => router.push(revisionEditPath(location, 'mcr')),
             variant: 'primary',
+            disabled: pending,
           },
           {
-            label: 'לא, השאר את המאמר במצב הנוכחי',
-            onClick: () => setShowPendingDialog(false),
-            variant: 'secondary',
+            label: 'החזר לטיוטה ואבד את ההסכמות',
+            onClick: retractAndEdit,
+            variant: 'danger',
+            disabled: pending,
           },
+          { label: 'השאר את המצב כמו שהוא', onClick: close, variant: 'secondary' },
         ]}
       >
         <p>
-          לגרסה זו יש {checkResult?.agreementCount ?? 0} הסכמות. עריכה תאפס את כולן והגרסה תחזור
-          למצב טיוטה.
+          לגרסה הזאת יש {check?.agreementCount ?? 0} הסכמות
+          {check?.hasPendingMcr && ' ובקשה ממתינה לשינוי מינורי'}. החזרה לטיוטה מאפסת את ההסכמות
+          {check?.hasPendingMcr && ' וסוגרת את הבקשה'}.
         </p>
-        <p className="mt-2">לחלופין, ניתן ליצור בקשה לשינוי מינורי שלא תאפס את ההסכמות.</p>
-      </ConfirmDialog>
-
-      {/* Edit with existing MCR dialog - 4 options (section 4) */}
-      <ConfirmDialog
-        open={showMcrDialog}
-        onClose={() => setShowMcrDialog(false)}
-        title="עריכת גרסה עם בקשת שינוי מינורי קיימת"
-        actions={[
-          {
-            label: 'כן, חזור למצב טיוטה ואבד הסכמות ובקשה לשינוי מינורי',
-            onClick: handleRetractAndEdit,
-            variant: 'danger',
-            disabled: actionLoading,
-          },
-          {
-            label: 'ערוך בקשה לשינוי מינורי',
-            onClick: handleEditExistingMcr,
-            variant: 'primary',
-          },
-          {
-            label: 'לא, השאר את המצב כמו שהוא',
-            onClick: () => setShowMcrDialog(false),
-            variant: 'secondary',
-          },
-        ]}
-      >
-        <p>לגרסה זו יש {checkResult?.agreementCount ?? 0} הסכמות ובקשת שינוי מינורי ממתינה.</p>
+        <p className="mt-2">בקשה לשינוי מינורי עוברת אישור, ושומרת על ההסכמות.</p>
+        <div className="mt-3">
+          <ErrorText>{error}</ErrorText>
+        </div>
       </ConfirmDialog>
     </>
   );

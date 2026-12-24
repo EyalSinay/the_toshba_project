@@ -1,8 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import type { Editor } from '@tiptap/core';
 import { insertImage } from '@/ui/extensions/image-node';
+import { ErrorText } from '@/ui/components/error-text';
+import { useAction } from '@/ui/hooks/use-action';
+import { api } from '@/ui/lib/api';
+import { ToolbarButton } from './editor-toolbar';
 
 interface ImageUploadButtonProps {
   editor: Editor;
@@ -10,63 +14,45 @@ interface ImageUploadButtonProps {
 }
 
 export function ImageUploadButton({ editor, revisionId }: ImageUploadButtonProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { pending, error, run } = useAction();
 
-  function handleClick() {
-    fileInputRef.current?.click();
-  }
-
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
-
-    setUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const res = await fetch(`/api/revisions/${revisionId}/images`, {
+    void run(async () => {
+      const body = new FormData();
+      body.append('file', file);
+      const image = await api<{ id: string; url: string }>(`/api/revisions/${revisionId}/images`, {
         method: 'POST',
-        body: formData,
+        body,
       });
-
-      if (res.ok) {
-        const json = await res.json();
-        const image = json.data;
-        insertImage(editor, {
-          src: image.url,
-          imageId: image.id,
-        });
-      } else {
-        const json = await res.json();
-        alert(json.error?.message ?? 'שגיאה בהעלאת התמונה');
-      }
-    } finally {
-      setUploading(false);
-      // Reset input so same file can be re-selected
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
+      insertImage(editor, { src: image.url, imageId: image.id });
+    }).finally(() => {
+      // Lets the same file be picked again.
+      input.value = '';
+    });
   }
 
   return (
     <>
-      <button
-        type="button"
-        onClick={handleClick}
-        disabled={uploading}
-        className="rounded px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-blue-100 hover:text-blue-700 transition-colors disabled:opacity-50"
+      <ToolbarButton
         title="העלאת תמונה"
+        onClick={() => inputRef.current?.click()}
+        disabled={pending}
       >
-        {uploading ? 'מעלה...' : 'תמונה'}
-      </button>
+        {pending ? 'מעלה…' : 'תמונה'}
+      </ToolbarButton>
       <input
-        ref={fileInputRef}
+        ref={inputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif"
-        onChange={handleFileChange}
+        aria-label="העלאת תמונה"
+        onChange={handleChange}
         className="hidden"
       />
+      <ErrorText>{error}</ErrorText>
     </>
   );
 }

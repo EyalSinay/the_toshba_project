@@ -1,46 +1,53 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { listPendingImages } from '@/db/image-repository';
-import { ImageActions } from '@/ui/components/admin/image-actions';
+import { canApproveImage } from '@/domain/permissions/rules';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { requireAdminViewer } from '@/lib/page-guards';
+import { EmptyState, Page } from '@/ui/components/page';
+import { ReviewActions } from '@/ui/components/review-actions';
+
+export const metadata: Metadata = { title: 'תמונות ממתינות' };
 
 export default async function AdminImagesPage() {
+  await requireAdminViewer(canApproveImage);
   const images = await listPendingImages();
 
   return (
-    <div>
-      <h1 className="mb-6 text-2xl font-bold">תמונות ממתינות לאישור</h1>
-
+    <Page title="תמונות ממתינות לאישור">
       {images.length === 0 ? (
-        <p className="text-gray-500">אין תמונות ממתינות.</p>
+        <EmptyState>אין תמונות ממתינות.</EmptyState>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {images.map((img) => (
-            <div
-              key={img.id}
-              className="rounded-lg border border-gray-200 bg-white shadow-sm overflow-hidden"
-            >
-              <Link href={`/admin/images/${img.id}`}>
-                <div className="aspect-video bg-gray-100 flex items-center justify-center">
-                  <img
-                    src={img.url}
-                    alt="pending image"
-                    className="max-h-full max-w-full object-contain"
-                  />
-                </div>
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {images.map((image) => (
+            <li key={image.id} className="card overflow-hidden">
+              <Link href={`/admin/images/${image.id}`} className="block bg-gray-100">
+                {/* Uploads are served by the app itself, at their original size. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={image.url}
+                  alt={`תמונה מתוך ${image.revision.title}`}
+                  loading="lazy"
+                  className="aspect-video w-full object-contain"
+                />
               </Link>
-              <div className="p-3">
-                <p className="text-xs text-gray-500">
-                  {img.uploadedBy.name} · {formatHebrewDate(img.createdAt)}
-                </p>
-                <p className="text-xs text-gray-400">גרסה: {img.revision.title}</p>
-                <div className="mt-2">
-                  <ImageActions imageId={img.id} />
+              <div className="space-y-3 p-4">
+                <div>
+                  <p className="font-medium">{image.revision.title}</p>
+                  <p className="text-sm text-gray-600">
+                    {image.uploadedBy.name} · {formatHebrewDate(image.createdAt)}
+                  </p>
                 </div>
+                <ReviewActions
+                  itemUrl={`/api/admin/images/${image.id}`}
+                  itemLabel="התמונה"
+                  approvalNote="התמונה תוצג לכל מי שרואה את הגרסה."
+                />
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </Page>
   );
 }

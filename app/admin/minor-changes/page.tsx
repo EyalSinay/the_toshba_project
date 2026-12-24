@@ -1,67 +1,58 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { listPendingMinorChangeRequests } from '@/db/minor-change-repository';
-import { findRevisionById } from '@/db/revision-repository';
-import { MinorChangeActions } from '@/ui/components/admin/minor-change-actions';
+import { findRevisionLinksByIds } from '@/db/revision-repository';
+import { canApproveMinorChange } from '@/domain/permissions/rules';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { requireAdminViewer } from '@/lib/page-guards';
+import { revisionPath } from '@/lib/revision-paths';
+import { EmptyState, Page } from '@/ui/components/page';
+import { ReviewActions } from '@/ui/components/review-actions';
+
+export const metadata: Metadata = { title: 'שינויים מינוריים' };
 
 export default async function AdminMinorChangesPage() {
+  await requireAdminViewer(canApproveMinorChange);
   const requests = await listPendingMinorChangeRequests();
-
-  // Fetch revision titles for display
-  const revisionIds = [...new Set(requests.map((r) => r.revisionId))];
-  const revisions = await Promise.all(revisionIds.map((id) => findRevisionById(id)));
-  const revisionMap = new Map(revisions.filter(Boolean).map((r) => [r!.id, r!]));
+  const revisions = await findRevisionLinksByIds([...new Set(requests.map((r) => r.revisionId))]);
+  const revisionById = new Map(revisions.map((revision) => [revision.id, revision]));
 
   return (
-    <div>
-      <h1 className="mb-6 text-2xl font-bold">בקשות שינוי מינורי</h1>
-
+    <Page title="בקשות לשינוי מינורי">
       {requests.length === 0 ? (
-        <p className="text-gray-500">אין בקשות ממתינות.</p>
+        <EmptyState>אין בקשות ממתינות.</EmptyState>
       ) : (
-        <div className="space-y-3">
-          {requests.map((req) => {
-            const revision = revisionMap.get(req.revisionId);
+        <ul className="space-y-3">
+          {requests.map((request) => {
+            const revision = revisionById.get(request.revisionId);
             return (
-              <div
-                key={req.id}
-                className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm"
-              >
-                <div className="mb-2 flex items-start justify-between">
+              <li key={request.id} className="card space-y-2 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-medium text-gray-800">{revision?.title ?? 'גרסה'}</p>
-                    <p className="text-xs text-gray-500">
-                      {req.requestedBy.name} · {formatHebrewDate(req.createdAt)}
+                    <Link href={`/admin/minor-changes/${request.id}`} className="link font-medium">
+                      {revision?.title}
+                    </Link>
+                    <p className="text-sm text-gray-600">
+                      {request.requestedBy.name} · {formatHebrewDate(request.createdAt)}
                     </p>
                   </div>
-                  <MinorChangeActions revisionId={req.revisionId} requestId={req.id} />
+                  <ReviewActions
+                    itemUrl={`/api/revisions/${request.revisionId}/minor-change/${request.id}`}
+                    itemLabel="השינוי המינורי"
+                    approvalNote="השינויים יוחלו על הגרסה, וההסכמות יישמרו."
+                  />
                 </div>
-                <p className="text-sm text-gray-600">{req.message}</p>
-                <div className="mt-2 flex gap-3 text-xs">
-                  <Link
-                    href={`/admin/minor-changes/${req.id}`}
-                    className="text-blue-600 hover:underline"
-                  >
-                    צפה בשינויים
+                {request.message && <p className="text-sm">{request.message}</p>}
+                {revision && (
+                  <Link href={revisionPath(revision)} className="link text-sm">
+                    לגרסה
                   </Link>
-                  {revision && (
-                    <Link
-                      href={
-                        revision.article
-                          ? `/articles/${revision.article.slug}/propose/${revision.id}`
-                          : `/revisions/${revision.id}`
-                      }
-                      className="text-blue-600 hover:underline"
-                    >
-                      צפה בגרסה
-                    </Link>
-                  )}
-                </div>
-              </div>
+                )}
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
-    </div>
+    </Page>
   );
 }

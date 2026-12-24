@@ -1,73 +1,176 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/heebo';
+@import '@fontsource-variable/frank-ruhl-libre';
+@plugin '@tailwindcss/typography';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --font-sans: 'Heebo Variable', 'Segoe UI', Arial, sans-serif;
+  --font-serif: 'Frank Ruhl Libre Variable', 'David', 'Times New Roman', serif;
+
+  /* Warm neutrals: the app is mostly long-form reading. */
+  --color-gray-50: #faf9f7;
+  --color-gray-100: #f3f1ed;
+  --color-gray-200: #e6e2db;
+  --color-gray-300: #d3cdc3;
+  --color-gray-400: #a19a8f;
+  --color-gray-500: #716a60;
+  --color-gray-600: #575148;
+  --color-gray-700: #433e37;
+  --color-gray-800: #2b2823;
+  --color-gray-900: #1c1a17;
+
+  --color-blue-50: #f0f5fa;
+  --color-blue-100: #dce8f3;
+  --color-blue-200: #bcd3e8;
+  --color-blue-300: #8fb4d6;
+  --color-blue-500: #3f7cb0;
+  --color-blue-600: #26618f;
+  --color-blue-700: #1d4f77;
+  --color-blue-800: #1a4263;
+  --color-blue-900: #173753;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
+  /* The palette is light only, so native controls must not follow a dark OS. */
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-gray-50 text-gray-900;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-blue-600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-transparent px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+  .btn-primary {
+    @apply bg-blue-600 text-white hover:bg-blue-700;
+  }
+  .btn-secondary {
+    @apply border-gray-300 bg-white text-gray-700 hover:bg-gray-100;
+  }
+  .btn-success {
+    @apply bg-green-700 text-white hover:bg-green-800;
+  }
+  .btn-danger {
+    @apply bg-red-700 text-white hover:bg-red-800;
+  }
+  .btn-danger-soft {
+    @apply bg-red-50 text-red-700 hover:bg-red-100;
+  }
+  .btn-warning {
+    @apply bg-amber-100 text-amber-900 hover:bg-amber-200;
+  }
+
+  .link {
+    @apply text-blue-600 underline-offset-2 hover:text-blue-800 hover:underline disabled:opacity-50;
+  }
+
+  .field {
+    @apply w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-500 focus:border-blue-600 focus:outline-1 focus:outline-offset-0 focus:outline-blue-600 disabled:bg-gray-100;
+  }
+  .field-label {
+    @apply mb-1 block text-sm font-medium text-gray-700;
+  }
+
+  .card {
+    @apply rounded-lg border border-gray-200 bg-white shadow-xs;
+  }
+
+  .alert {
+    @apply rounded-md border px-3 py-2 text-sm;
+  }
+  .alert-error {
+    @apply border-red-200 bg-red-50 text-red-800;
+  }
+  .alert-warning {
+    @apply border-amber-200 bg-amber-50 text-amber-900;
+  }
+  .alert-success {
+    @apply border-green-200 bg-green-50 text-green-900;
+  }
+
+  .data-table {
+    @apply min-w-full divide-y divide-gray-200 text-start text-sm;
+
+    thead {
+      @apply bg-gray-50 text-gray-600;
+    }
+    th {
+      @apply px-4 py-3 text-start font-medium;
+    }
+    tbody {
+      @apply divide-y divide-gray-100;
+    }
+    tbody tr {
+      @apply hover:bg-gray-50;
+    }
+    td {
+      @apply px-4 py-3;
+    }
+  }
+
+  .prose {
+    @apply font-serif;
+    font-size: 1.125rem;
+    line-height: 1.8;
+  }
 }
 
-/* TipTap tables — works in both editor and read-only renderer.
-   Tailwind v4's preflight sets `border: 0 solid` on every element, so we
-   must restate border-width / border-style / border-color explicitly to
-   override it (the shorthand sometimes loses to the layered preflight
-   depending on cascade order). */
-.ProseMirror table,
-.tiptap table,
-.prose table {
+/* Tables inside rich text, in the editor and in the read-only viewer. */
+.tiptap table {
   border-collapse: collapse;
   margin: 1rem 0;
+  overflow: hidden;
   table-layout: fixed;
   width: 100%;
-  overflow: hidden;
-  direction: rtl;
-  border: 1px solid #6b7280;
 }
 
-.ProseMirror table td,
-.ProseMirror table th,
-.tiptap table td,
-.tiptap table th,
-.prose table td,
-.prose table th {
-  border-width: 1px;
-  border-style: solid;
-  border-color: #6b7280;
-  box-sizing: border-box;
+.tiptap :is(td, th) {
+  border: 1px solid var(--color-gray-400);
   min-width: 4rem;
   padding: 0.4rem 0.6rem;
   position: relative;
+  text-align: start;
   vertical-align: top;
-  text-align: right;
 }
 
-.ProseMirror table th,
-.tiptap table th,
-.prose table th {
-  background-color: #f3f4f6;
+.tiptap :is(td, th) > p {
+  margin: 0;
+}
+
+.tiptap th {
+  background-color: var(--color-gray-100);
   font-weight: 600;
-  text-align: right;
 }
 
-.ProseMirror table .selectedCell:after,
-.tiptap table .selectedCell:after,
-.prose table .selectedCell:after {
-  background: rgba(59, 130, 246, 0.15);
+.tiptap .selectedCell::after {
+  background: rgb(38 97 143 / 0.15);
   content: '';
   inset: 0;
   pointer-events: none;
@@ -75,10 +178,9 @@ body {
   z-index: 2;
 }
 
-/* Column-resize handle (mirrored for RTL — handle sits on the LEFT edge) */
-.ProseMirror table .column-resize-handle,
-.tiptap table .column-resize-handle {
-  background-color: #3b82f6;
+/* TipTap places the handle on the right; in RTL a column ends on its left. */
+.tiptap .column-resize-handle {
+  background-color: var(--color-blue-500);
   bottom: -2px;
   left: -2px;
   pointer-events: none;
@@ -87,15 +189,20 @@ body {
   width: 4px;
 }
 
-.ProseMirror.resize-cursor,
 .tiptap.resize-cursor {
   cursor: col-resize;
 }
 
-/* Wrapper TipTap injects around resizable tables */
-.ProseMirror .tableWrapper,
-.tiptap .tableWrapper,
-.prose .tableWrapper {
+.tiptap .tableWrapper {
   margin: 1rem 0;
   overflow-x: auto;
+}
+
+@media print {
+  body {
+    background: white;
+  }
+  .no-print {
+    display: none !important;
+  }
 }

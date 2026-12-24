@@ -1,325 +1,243 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
-import { ContentRenderer } from '@/ui/components/content-renderer';
+import { useAction } from '@/ui/hooks/use-action';
+import { useDismiss } from '@/ui/hooks/use-dismiss';
+import { useInfiniteList } from '@/ui/hooks/use-infinite-list';
+import { api } from '@/ui/lib/api';
+import { ContentRenderer } from './content-renderer';
+import { ErrorText } from './error-text';
+import { OutdatedNote } from './outdated-note';
 
-interface OpinionResponseItem {
+interface Opinion {
   id: string;
-  clusterId: string;
   userId: string;
   content: unknown;
   createdAt: string;
-  updatedAt: string;
   savedAtRevisionId: string;
   published: boolean;
-  user: { id: string; name: string };
-  cluster: { id: string; title: string; visibility: string; ownerUserId: string };
+  user: { name: string };
+  cluster: { id: string; title: string };
 }
 
 interface OpinionListProps {
   slug: string;
-  currentUserId: string | null;
-  isVerified: boolean;
   articleId: string;
-  articleCurrentRevisionId: string | null;
+  /** Null while no revision is approved, when nothing can be outdated. */
+  currentRevisionId: string | null;
+  viewerId: string | null;
+  canWrite: boolean;
 }
 
-type ClusterSelection = 'all' | Set<string>;
-
+/** The opinions on an article that the viewer may see, beside its text. */
 export function OpinionList({
   slug,
-  currentUserId,
-  isVerified,
   articleId,
-  articleCurrentRevisionId,
+  currentRevisionId,
+  viewerId,
+  canWrite,
 }: OpinionListProps) {
   const router = useRouter();
-  const [responses, setResponses] = useState<OpinionResponseItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [selectedClusters, setSelectedClusters] = useState<ClusterSelection>('all');
-  const [filterOpen, setFilterOpen] = useState(false);
-  const filterRef = useRef<HTMLDivElement>(null);
+  const [hiddenClusters, setHiddenClusters] = useState<ReadonlySet<string>>(new Set());
+  const { pending, error, run } = useAction();
+  const { items, isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    useInfiniteList<Opinion>({
+      url: `/api/articles/${encodeURIComponent(slug)}/opinions`,
+      queryKey: ['opinions', articleId],
+    });
 
-  useEffect(() => {
-    fetch(`/api/articles/${slug}/opinions`)
-      .then((res) => (res.ok ? res.json() : { data: { items: [] } }))
-      .then((json) => setResponses(json.data?.items ?? []))
-      .finally(() => setLoading(false));
-  }, [slug]);
-
-  // Close filter dropdown on outside click
-  useEffect(() => {
-    if (!filterOpen) return;
-    function onClick(e: MouseEvent) {
-      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
-        setFilterOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, [filterOpen]);
-
-  async function handleCreate() {
-    setCreating(true);
-    setCreateError(null);
-    try {
-      const res = await fetch('/api/opinions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ articleId }),
-      });
-      const text = await res.text();
-      let json: unknown = null;
-      try {
-        json = text ? JSON.parse(text) : null;
-      } catch {
-        /* not JSON */
-      }
-      const j = json as {
-        data?: { responseId?: string };
-        error?: { code?: string; message?: string };
-      } | null;
-      if (res.ok && j?.data?.responseId) {
-        router.push(`/articles/${slug}/opinion/${j.data.responseId}/edit`);
-        return;
-      }
-      const serverMsg = j?.error?.message ?? text ?? '(empty body)';
-      const code = j?.error?.code ?? 'NO_CODE';
-      console.error(
-        `[OpinionList] create failed status=${res.status} code=${code} sentArticleId=${articleId} body=${text}`,
-      );
-      setCreateError(`HTTP ${res.status} ${code}: ${serverMsg}`);
-    } catch (err) {
-      console.error('[OpinionList] create threw', err);
-      setCreateError('שגיאת רשת ביצירת תגובת דעה');
-    } finally {
-      setCreating(false);
-    }
-  }
-
-  // Defensive client-side visibility filter — server already enforces this,
-  // but we re-check in case the server contract regresses. Shared clusters
-  // require an access list the client doesn't have, so we trust the server
-  // for those (it would not have returned the row if access were missing).
-  const visibleResponses = useMemo(
+  const clusters = useMemo(
     () =>
-      responses.filter((r) => {
-        if (!r.published && currentUserId !== r.userId) return false;
-        if (r.cluster.visibility === 'Public') return true;
-        if (currentUserId && r.cluster.ownerUserId === currentUserId) return true;
-        if (r.cluster.visibility === 'Shared') return true;
-        return false;
-      }),
-    [responses, currentUserId],
+      [...new Map(items.map(({ cluster }) => [cluster.id, cluster])).values()].sort((a, b) =>
+        a.title.localeCompare(b.title, 'he'),
+      ),
+    [items],
   );
+  const shown = items.filter(({ cluster }) => !hiddenClusters.has(cluster.id));
 
-  // Unique clusters present in the visible responses, sorted by title.
-  const availableClusters = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const r of visibleResponses) {
-      if (!map.has(r.cluster.id)) map.set(r.cluster.id, r.cluster.title);
-    }
-    return Array.from(map, ([id, title]) => ({ id, title })).sort((a, b) =>
-      a.title.localeCompare(b.title, 'he'),
-    );
-  }, [visibleResponses]);
-
-  function isClusterSelected(id: string): boolean {
-    return selectedClusters === 'all' || selectedClusters.has(id);
-  }
-
-  function toggleCluster(id: string) {
-    setSelectedClusters((prev) => {
-      if (prev === 'all') {
-        // Switch to explicit set: all available minus the one being unchecked.
-        const next = new Set(availableClusters.map((c) => c.id));
-        next.delete(id);
-        return next;
-      }
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+  function write() {
+    void run(async () => {
+      const { responseId } = await api<{ responseId: string }>('/api/opinions', {
+        method: 'POST',
+        body: { articleId },
+      });
+      router.push(`/articles/${slug}/opinion/${responseId}/edit`);
     });
   }
 
-  function selectAllClusters() {
-    setSelectedClusters('all');
-  }
-
-  function clearAllClusters() {
-    setSelectedClusters(new Set());
-  }
-
-  const filteredResponses = useMemo(
-    () => visibleResponses.filter((r) => isClusterSelected(r.cluster.id)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibleResponses, selectedClusters],
-  );
-
-  const selectedCountLabel = (() => {
-    if (selectedClusters === 'all') return 'הכל';
-    if (selectedClusters.size === 0) return 'אין';
-    if (selectedClusters.size === availableClusters.length) return 'הכל';
-    return `${selectedClusters.size}/${availableClusters.length}`;
-  })();
-
-  if (collapsed) {
-    return (
-      <aside className="shrink-0" dir="rtl">
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">תגובות דעה</h2>
         <button
-          onClick={() => setCollapsed(false)}
-          className="text-xs text-gray-500 hover:text-gray-700"
-          title="הצג תגובות דעה"
+          type="button"
+          className="link text-sm"
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed(!collapsed)}
         >
-          הצג
+          {collapsed ? 'הצגה' : 'הסתרה'}
         </button>
-      </aside>
-    );
+      </div>
+
+      {!collapsed && (
+        <>
+          {canWrite && (
+            <button
+              type="button"
+              className="btn btn-primary w-full"
+              onClick={write}
+              disabled={pending}
+            >
+              {pending ? 'יוצר…' : 'כתיבת תגובת דעה'}
+            </button>
+          )}
+          <ErrorText>{error}</ErrorText>
+          {clusters.length > 1 && (
+            <ClusterFilter
+              clusters={clusters}
+              hidden={hiddenClusters}
+              onChange={setHiddenClusters}
+            />
+          )}
+
+          <div className="max-h-[80vh] space-y-4 overflow-y-auto">
+            {isLoading && <p className="text-sm text-gray-600">טוען…</p>}
+            {isError && <ErrorText>תגובות הדעה לא נטענו</ErrorText>}
+            {!isLoading && !isError && shown.length === 0 && (
+              <p className="text-sm text-gray-600">
+                {items.length === 0 ? 'אין עדיין תגובות דעה.' : 'אין תגובות דעה במקבצים שנבחרו.'}
+              </p>
+            )}
+            {shown.map((opinion) => (
+              <OpinionCard
+                key={opinion.id}
+                opinion={opinion}
+                path={`/articles/${slug}/opinion/${opinion.id}`}
+                isAuthor={opinion.userId === viewerId}
+                isOutdated={
+                  currentRevisionId !== null && opinion.savedAtRevisionId !== currentRevisionId
+                }
+              />
+            ))}
+            {hasNextPage && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm w-full"
+                onClick={() => void fetchNextPage()}
+                disabled={isFetchingNextPage}
+              >
+                {isFetchingNextPage ? 'טוען…' : 'תגובות נוספות'}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+interface OpinionCardProps {
+  opinion: Opinion;
+  path: string;
+  isAuthor: boolean;
+  isOutdated: boolean;
+}
+
+function OpinionCard({ opinion, path, isAuthor, isOutdated }: OpinionCardProps) {
+  return (
+    <article className="card p-4">
+      <header className="mb-2 flex items-start justify-between gap-2 text-sm">
+        <div>
+          <h3 className="font-medium">{opinion.user.name}</h3>
+          <p className="text-xs text-gray-600">
+            {opinion.cluster.title} · {formatHebrewDate(opinion.createdAt)}
+          </p>
+          {!opinion.published && (
+            <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
+              טיוטה — לא פורסם
+            </span>
+          )}
+        </div>
+        <Link
+          href={path}
+          className="link shrink-0"
+          aria-label={`פתיחת הדעה של ${opinion.user.name}`}
+        >
+          פתיחה
+        </Link>
+      </header>
+      <ContentRenderer
+        className="text-base"
+        content={opinion.content}
+        isOwner={isAuthor}
+        imageStatuses={{}}
+      />
+      {isOutdated && <OutdatedNote revisionId={opinion.savedAtRevisionId} />}
+    </article>
+  );
+}
+
+interface ClusterFilterProps {
+  clusters: Array<{ id: string; title: string }>;
+  hidden: ReadonlySet<string>;
+  onChange: (hidden: ReadonlySet<string>) => void;
+}
+
+function ClusterFilter({ clusters, hidden, onChange }: ClusterFilterProps) {
+  const [open, setOpen] = useState(false);
+  const filterRef = useRef<HTMLDivElement>(null);
+  useDismiss(filterRef, open, () => setOpen(false));
+  const shownCount = clusters.filter(({ id }) => !hidden.has(id)).length;
+
+  function toggle(id: string) {
+    const next = new Set(hidden);
+    if (!next.delete(id)) next.add(id);
+    onChange(next);
   }
 
   return (
-    <aside className="min-w-0 flex-1 space-y-3" dir="rtl">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-gray-700">תגובות דעה</h3>
-        <button
-          onClick={() => setCollapsed(true)}
-          className="text-xs text-gray-500 hover:text-gray-700"
-        >
-          הסתר
-        </button>
-      </div>
-
-      {/* Cluster multi-select filter */}
-      <div className="relative" ref={filterRef}>
-        <button
-          type="button"
-          onClick={() => setFilterOpen((o) => !o)}
-          disabled={availableClusters.length === 0}
-          className="flex w-full items-center justify-between rounded border border-gray-300 bg-white px-2 py-1 text-sm hover:bg-gray-50 disabled:opacity-50"
-        >
-          <span className="text-gray-700">
-            סינון לפי מקבץ: <span className="font-medium">{selectedCountLabel}</span>
-          </span>
-          <span className="text-gray-400">▾</span>
-        </button>
-        {filterOpen && availableClusters.length > 0 && (
-          <div className="absolute right-0 z-10 mt-1 w-full rounded border border-gray-200 bg-white shadow-lg">
-            <div className="flex items-center justify-between border-b border-gray-100 px-2 py-1">
-              <button
-                type="button"
-                onClick={selectAllClusters}
-                className="text-xs text-blue-600 hover:underline"
-              >
-                בחר הכל
-              </button>
-              <button
-                type="button"
-                onClick={clearAllClusters}
-                className="text-xs text-gray-500 hover:underline"
-              >
-                נקה הכל
-              </button>
-            </div>
-            <ul className="max-h-60 overflow-y-auto py-1">
-              {availableClusters.map((c) => (
-                <li key={c.id}>
-                  <label className="flex cursor-pointer items-center gap-2 px-2 py-1 text-sm hover:bg-gray-50">
-                    <input
-                      type="checkbox"
-                      checked={isClusterSelected(c.id)}
-                      onChange={() => toggleCluster(c.id)}
-                    />
-                    <span className="flex-1 truncate">{c.title}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {isVerified && (
-        <>
-          <button
-            onClick={handleCreate}
-            disabled={creating}
-            className="w-full rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {creating ? 'יוצר...' : 'כתוב תגובת דעה'}
-          </button>
-          {createError && <p className="text-xs text-red-600">{createError}</p>}
-        </>
-      )}
-
-      <div className="max-h-[80vh] space-y-4 overflow-y-auto pl-1">
-        {loading && <p className="text-xs text-gray-400">טוען...</p>}
-
-        {!loading && filteredResponses.length === 0 && (
-          <p className="text-xs text-gray-400">
-            {visibleResponses.length === 0
-              ? 'אין תגובות דעה עדיין'
-              : 'אין תגובות דעה התואמות לסינון'}
-          </p>
-        )}
-
-        {filteredResponses.map((resp) => {
-          const isStale =
-            articleCurrentRevisionId !== null &&
-            resp.savedAtRevisionId !== articleCurrentRevisionId;
-          const isAuthor = currentUserId === resp.userId;
-          const isOwnedDraft = !resp.published && isAuthor;
-          return (
-            <article
-              key={resp.id}
-              className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm"
+    <div ref={filterRef} className="relative">
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm w-full justify-between"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span>
+          מקבצים: {shownCount === clusters.length ? 'הכול' : `${shownCount}/${clusters.length}`}
+        </span>
+        <span aria-hidden>▾</span>
+      </button>
+      {open && (
+        <div className="card absolute z-10 mt-1 w-full p-2 shadow-lg">
+          <div className="mb-1 flex justify-between text-xs">
+            <button type="button" className="link" onClick={() => onChange(new Set())}>
+              בחירת הכול
+            </button>
+            <button
+              type="button"
+              className="link"
+              onClick={() => onChange(new Set(clusters.map(({ id }) => id)))}
             >
-              <header className="mb-2 flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
-                    <span className="font-medium text-gray-700">{resp.user.name}</span>
-                    <span>·</span>
-                    <span className="truncate">{resp.cluster.title}</span>
-                    <span>·</span>
-                    <span>{formatHebrewDate(resp.createdAt)}</span>
-                  </div>
-                  {isOwnedDraft && (
-                    <span className="mt-1 inline-block rounded bg-yellow-100 px-1.5 py-0.5 text-[10px] font-medium text-yellow-800">
-                      טיוטה — לא פורסם
-                    </span>
-                  )}
-                </div>
-                <Link
-                  href={`/articles/${slug}/opinion/${resp.id}`}
-                  className="shrink-0 text-xs text-blue-600 hover:underline"
-                >
-                  פתח
-                </Link>
-              </header>
-
-              <ContentRenderer content={resp.content} isOwner={isAuthor} imageStatuses={{}} />
-
-              {isStale && (
-                <p className="mt-2 text-[11px] text-gray-400">
-                  נכתב עבור{' '}
-                  <Link
-                    href={`/revisions/${resp.savedAtRevisionId}`}
-                    className="underline hover:text-gray-600"
-                  >
-                    מהדורה ישנה
-                  </Link>
-                </p>
-              )}
-            </article>
-          );
-        })}
-      </div>
-    </aside>
+              ניקוי
+            </button>
+          </div>
+          <ul className="max-h-60 overflow-y-auto">
+            {clusters.map(({ id, title }) => (
+              <li key={id}>
+                <label className="flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-gray-50">
+                  <input type="checkbox" checked={!hidden.has(id)} onChange={() => toggle(id)} />
+                  {title}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

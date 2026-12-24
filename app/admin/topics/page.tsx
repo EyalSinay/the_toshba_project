@@ -1,20 +1,16 @@
-import { redirect } from 'next/navigation';
-import { getCurrentUser } from '@/lib/auth-utils';
+import type { Metadata } from 'next';
 import { canMergeTopicsAndSages } from '@/domain/permissions/rules';
+import { requireAdminViewer } from '@/lib/page-guards';
 import { EntityMergePanel } from '@/ui/components/admin/entity-merge-panel';
+import { Page } from '@/ui/components/page';
+
+export const metadata: Metadata = { title: 'נושאים' };
 
 export default async function AdminTopicsPage() {
-  const user = await getCurrentUser();
-  if (!user || !canMergeTopicsAndSages(user.role)) {
-    redirect('/admin');
-  }
-
+  await requireAdminViewer(canMergeTopicsAndSages);
   return (
-    <EntityMergePanel
-      kind="topic"
-      listEndpoint="/api/topics"
-      mergeEndpoint="/api/admin/topics/merge"
-      labels={{ heading: 'ניהול נושאים', singular: 'נושא', plural: 'נושאים' }}
-    />
+    <Page title="נושאים" subtitle="מיזוג כפילויות">
+      <EntityMergePanel kind="topics" />
+    </Page>
   );
 }

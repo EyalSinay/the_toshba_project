@@ -1,153 +1,211 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import Link from 'next/link';
+import { PRINT_ORDERINGS, type PrintListSettings } from '@/domain/print-list/settings';
+import { useAction } from '@/ui/hooks/use-action';
+import { useBeforeUnload } from '@/ui/hooks/use-before-unload';
+import { useSearch, type SearchResult } from '@/ui/hooks/use-search';
+import { api } from '@/ui/lib/api';
+import { ErrorText } from './error-text';
 
-interface PrintListSettings {
-  includeExplanations?: boolean;
-  includeClusters?: boolean;
-  articleIds?: string[];
-  ordering?: 'custom' | 'creation' | 'approval';
-}
+type Ordering = (typeof PRINT_ORDERINGS)[number];
 
-interface Article {
-  id: string;
-  title: string;
-  slug: string;
-}
+const ORDERING_LABELS: Record<Ordering, string> = {
+  custom: 'לפי הסדר ברשימה',
+  creation: 'לפי תאריך היצירה',
+  approval: 'לפי תאריך האישור האחרון',
+};
 
 interface PrintListFormProps {
   printListId: string;
   initialSettings: PrintListSettings;
+  /** The chosen articles, in the list's own order. */
+  initialArticles: SearchResult[];
 }
 
-export function PrintListForm({ printListId, initialSettings }: PrintListFormProps) {
-  const router = useRouter();
-  const [settings, setSettings] = useState<PrintListSettings>(initialSettings);
-  const [articles, setArticles] = useState<Article[]>([]);
-  const [search, setSearch] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+export function PrintListForm({
+  printListId,
+  initialSettings,
+  initialArticles,
+}: PrintListFormProps) {
+  const [articles, setArticles] = useState(initialArticles);
+  const [includeOpinions, setIncludeOpinions] = useState(initialSettings.includeClusters ?? false);
+  const [ordering, setOrdering] = useState<Ordering>(initialSettings.ordering ?? 'custom');
+  const [status, setStatus] = useState<'idle' | 'changed' | 'saved'>('idle');
+  const { pending, error, run } = useAction();
+  useBeforeUnload(status === 'changed');
 
-  useEffect(() => {
-    fetch(`/api/articles?search=${encodeURIComponent(search)}`)
-      .then((res) => (res.ok ? res.json() : { data: [] }))
-      .then((json) => setArticles(json.data ?? []));
-  }, [search]);
-
-  const selectedIds = new Set(settings.articleIds ?? []);
-
-  function toggleArticle(id: string) {
-    const current = settings.articleIds ?? [];
-    const next = selectedIds.has(id) ? current.filter((aid) => aid !== id) : [...current, id];
-    setSettings({ ...settings, articleIds: next });
+  function changeArticles(next: SearchResult[]) {
+    setArticles(next);
+    setStatus('changed');
   }
 
-  async function handleSave() {
-    setSaving(true);
-    setSaved(false);
-    try {
-      const res = await fetch(`/api/print-lists/${printListId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings }),
-      });
-      if (res.ok) {
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
-        router.refresh();
-      }
-    } finally {
-      setSaving(false);
-    }
+  function move(index: number, step: 1 | -1) {
+    const next = [...articles];
+    [next[index], next[index + step]] = [next[index + step], next[index]];
+    changeArticles(next);
+  }
+
+  async function save() {
+    const settings: PrintListSettings = {
+      ...initialSettings,
+      includeClusters: includeOpinions,
+      ordering,
+      articleIds: articles.map(({ id }) => id),
+    };
+    const saved = await run(() =>
+      api(`/api/print-lists/${printListId}`, { method: 'PATCH', body: { settings } }),
+    );
+    if (saved) setStatus('saved');
   }
 
   return (
-    <div className="space-y-4" dir="rtl">
-      {/* Settings toggles */}
-      <div className="space-y-2 rounded-md border border-gray-200 bg-white p-4">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={settings.includeExplanations ?? false}
-            onChange={(e) => setSettings({ ...settings, includeExplanations: e.target.checked })}
-          />
-          כלול פסקאות הסבר
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={settings.includeClusters ?? false}
-            onChange={(e) => setSettings({ ...settings, includeClusters: e.target.checked })}
-          />
-          כלול תגובות דעה
-        </label>
-        <div>
-          <label className="text-sm font-medium text-gray-700">סדר:</label>
-          <select
-            className="mr-2 rounded border border-gray-300 px-2 py-1 text-sm"
-            value={settings.ordering ?? 'custom'}
-            onChange={(e) =>
-              setSettings({
-                ...settings,
-                ordering: e.target.value as PrintListSettings['ordering'],
-              })
-            }
-          >
-            <option value="custom">מותאם אישית</option>
-            <option value="creation">תאריך יצירה</option>
-            <option value="approval">תאריך אישור</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Article selection */}
-      <div className="rounded-md border border-gray-200 bg-white p-4">
-        <h3 className="mb-2 text-sm font-medium text-gray-700">בחירת מאמרים</h3>
-        <input
-          type="text"
-          className="mb-2 w-full rounded border border-gray-300 px-2 py-1 text-sm"
-          placeholder="חיפוש מאמרים..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <div className="max-h-60 space-y-1 overflow-y-auto">
-          {articles.map((article) => (
-            <label
-              key={article.id}
-              className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-gray-50"
-            >
-              <input
-                type="checkbox"
-                checked={selectedIds.has(article.id)}
-                onChange={() => toggleArticle(article.id)}
-              />
-              {article.title}
-            </label>
-          ))}
-        </div>
-        {(settings.articleIds?.length ?? 0) > 0 && (
-          <p className="mt-2 text-xs text-gray-500">{settings.articleIds?.length} מאמרים נבחרו</p>
+    <div className="space-y-6">
+      <section className="card space-y-4 p-4">
+        <h2 className="font-semibold">המאמרים ברשימה</h2>
+        {articles.length === 0 ? (
+          <p className="text-sm text-gray-600">עוד לא נבחרו מאמרים.</p>
+        ) : (
+          <ol className="divide-y divide-gray-200">
+            {articles.map(({ id, text }, index) => (
+              <li key={id} className="flex items-center gap-2 py-2">
+                <span className="flex-1">
+                  {index + 1}. {text}
+                </span>
+                {ordering === 'custom' && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      aria-label={`הזזת ${text} למעלה`}
+                      onClick={() => move(index, -1)}
+                      disabled={index === 0}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      aria-label={`הזזת ${text} למטה`}
+                      onClick={() => move(index, 1)}
+                      disabled={index === articles.length - 1}
+                    >
+                      ↓
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-danger-soft btn-sm"
+                  aria-label={`הסרת ${text}`}
+                  onClick={() => changeArticles(articles.filter((article) => article.id !== id))}
+                >
+                  הסרה
+                </button>
+              </li>
+            ))}
+          </ol>
         )}
-      </div>
+        <ArticleSearch
+          excludeIds={new Set(articles.map(({ id }) => id))}
+          onAdd={(article) => changeArticles([...articles, article])}
+        />
+      </section>
 
-      {/* Actions */}
-      <div className="flex gap-3">
+      <section className="card space-y-4 p-4">
+        <h2 className="font-semibold">הגדרות</h2>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={includeOpinions}
+            onChange={(event) => {
+              setIncludeOpinions(event.target.checked);
+              setStatus('changed');
+            }}
+          />
+          הדפסת תגובות הדעה אחרי כל מאמר
+        </label>
+        <label className="block">
+          <span className="field-label">סדר ההדפסה</span>
+          <select
+            className="field sm:w-64"
+            value={ordering}
+            onChange={(event) => {
+              setOrdering(event.target.value as Ordering);
+              setStatus('changed');
+            }}
+          >
+            {PRINT_ORDERINGS.map((value) => (
+              <option key={value} value={value}>
+                {ORDERING_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+
+      <div className="flex flex-wrap items-center gap-3">
         <button
-          onClick={handleSave}
-          disabled={saving}
-          className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          type="button"
+          className="btn btn-primary"
+          onClick={() => void save()}
+          disabled={pending}
         >
-          {saving ? 'שומר...' : saved ? '✓ נשמר' : 'שמור'}
+          {pending ? 'שומר…' : 'שמירה'}
         </button>
-        <a
-          href={`/print-lists/${printListId}/print`}
-          target="_blank"
-          className="rounded-md bg-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-300"
-        >
+        <Link href={`/print-lists/${printListId}/print`} className="btn btn-secondary">
           תצוגת הדפסה
-        </a>
+        </Link>
+        <p role="status" className="text-sm text-gray-600">
+          {status === 'changed' && 'יש שינויים שלא נשמרו'}
+          {status === 'saved' && 'הרשימה נשמרה'}
+        </p>
+        <ErrorText>{error}</ErrorText>
       </div>
+    </div>
+  );
+}
+
+interface ArticleSearchProps {
+  excludeIds: ReadonlySet<string>;
+  onAdd: (article: SearchResult) => void;
+}
+
+function ArticleSearch({ excludeIds, onAdd }: ArticleSearchProps) {
+  const [input, setInput] = useState('');
+  const { results, searching, failed } = useSearch('articles', input);
+  const options = results.filter(({ id }) => !excludeIds.has(id));
+
+  return (
+    <div>
+      <label>
+        <span className="field-label">הוספת מאמר</span>
+        <input
+          type="search"
+          className="field"
+          placeholder="חיפוש לפי שם המאמר"
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+        />
+      </label>
+      <ul className="mt-2 max-h-60 overflow-y-auto">
+        {options.map((article) => (
+          <li key={article.id}>
+            <button
+              type="button"
+              className="w-full rounded px-2 py-1.5 text-start text-sm hover:bg-gray-100"
+              onClick={() => onAdd(article)}
+            >
+              + {article.text}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p role="status" className="text-sm text-gray-600">
+        {failed && 'החיפוש נכשל'}
+        {!failed && input.trim() && !searching && options.length === 0 && 'לא נמצאו מאמרים'}
+      </p>
     </div>
   );
 }

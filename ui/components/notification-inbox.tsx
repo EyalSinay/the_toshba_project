@@ -1,142 +1,96 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { getNotificationLink } from '@/lib/notification-links';
-import { InfiniteScrollTrigger } from './infinite-scroll-trigger';
+import Link from 'next/link';
 import { formatHebrewDateTime } from '@/lib/hebrew-dates';
+import { getNotificationLink } from '@/lib/notification-links';
 import {
   useMarkNotificationsRead,
   useNotificationsList,
   useUnreadNotificationsCount,
   type NotificationItem,
 } from '@/ui/hooks/use-notifications';
+import { ErrorText } from './error-text';
+import { InfiniteScrollTrigger } from './infinite-scroll-trigger';
+import { EmptyState } from './page';
 
-interface NotificationInboxProps {
-  initialNotifications: NotificationItem[];
-}
-
-export function NotificationInbox({ initialNotifications }: NotificationInboxProps) {
-  const router = useRouter();
-
-  const initialPage = {
-    notifications: initialNotifications,
-    unreadCount: initialNotifications.filter((n) => !n.read).length,
-    nextCursor:
-      initialNotifications.length >= 20
-        ? initialNotifications[initialNotifications.length - 1].id
-        : null,
-  };
-
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, refetch, isRefetching } =
-    useNotificationsList(initialPage);
+export function NotificationInbox() {
+  const list = useNotificationsList();
+  const { data: unreadCount = 0 } = useUnreadNotificationsCount();
   const markRead = useMarkNotificationsRead();
-  const { data: serverUnreadCount } = useUnreadNotificationsCount();
+  const notifications = list.data?.pages.flatMap((page) => page.notifications) ?? [];
 
-  const notifications = data?.pages.flatMap((p) => p.notifications) ?? [];
-  const unreadCount = notifications.filter((n) => !n.read).length;
-  const markingAll = markRead.isPending && markRead.variables === undefined;
-  const newCount =
-    typeof serverUnreadCount === 'number' ? Math.max(0, serverUnreadCount - unreadCount) : 0;
-
-  function handleClick(notification: NotificationItem) {
-    const link = getNotificationLink(notification.entityType, notification.entityId);
-    if (!notification.read) markRead.mutate(notification.id);
-    if (link) router.push(link);
+  if (list.isPending) return <p className="text-gray-600">טוען…</p>;
+  if (list.isError && notifications.length === 0) {
+    return <ErrorText>ההתראות לא נטענו</ErrorText>;
   }
+  if (notifications.length === 0) return <EmptyState>אין התראות.</EmptyState>;
 
   return (
-    <div className="space-y-3" dir="rtl">
-      {newCount > 0 && (
-        <div className="flex items-center justify-between rounded-md border border-amber-200 bg-amber-50 p-3">
-          <p className="text-sm text-amber-800">
-            {newCount === 1
-              ? 'יש התראה חדשה — רענן כדי לצפות בה'
-              : `יש ${newCount} התראות חדשות — רענן כדי לצפות בהן`}
+    <>
+      {unreadCount > 0 && (
+        <div className="mb-3 flex items-center justify-between text-sm">
+          <p className="text-gray-600">
+            {unreadCount === 1 ? 'התראה אחת שלא נקראה' : `${unreadCount} התראות שלא נקראו`}
           </p>
           <button
-            onClick={() => refetch()}
-            disabled={isRefetching}
-            className="text-sm font-medium text-amber-800 hover:underline disabled:opacity-50"
             type="button"
-          >
-            {isRefetching ? 'מרענן...' : 'רענן'}
-          </button>
-        </div>
-      )}
-      {unreadCount > 0 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-500">{unreadCount} התראות שלא נקראו</p>
-          <button
+            className="link"
             onClick={() => markRead.mutate(undefined)}
-            disabled={markingAll}
-            className="text-sm text-blue-600 hover:underline disabled:opacity-50"
+            disabled={markRead.isPending}
           >
-            {markingAll ? 'מסמן...' : 'סמן הכל כנקרא'}
+            סימון הכול כנקרא
           </button>
         </div>
       )}
-
-      {notifications.length === 0 ? (
-        <p className="text-gray-400">אין התראות.</p>
-      ) : (
-        <ul className="space-y-2">
-          {notifications.map((n) => {
-            const link = getNotificationLink(n.entityType, n.entityId);
-            const hasLink = link !== null;
-            return (
-              <li
-                key={n.id}
-                className={`flex items-start gap-2 rounded-md border p-3 transition-colors ${
-                  n.read
-                    ? 'border-gray-200 bg-gray-50 text-gray-500 opacity-75'
-                    : 'border-blue-200 bg-blue-50'
-                }`}
-              >
-                {!n.read && (
-                  <span
-                    aria-hidden="true"
-                    className="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-blue-500"
-                  />
-                )}
-                <button
-                  onClick={() => handleClick(n)}
-                  className={`flex-1 text-right ${hasLink ? 'cursor-pointer' : 'cursor-default'}`}
-                  type="button"
-                >
-                  <p className={`text-sm ${n.read ? 'text-gray-600' : 'text-gray-800'}`}>
-                    {n.message}
-                  </p>
-                  <div className="mt-1 flex items-center gap-2 text-xs text-gray-400">
-                    <span>{formatHebrewDateTime(n.createdAt)}</span>
-                    {hasLink && (
-                      <span className="inline-flex items-center gap-0.5 text-blue-600">
-                        <span aria-hidden="true">←</span>
-                        <span>פתיחה</span>
-                      </span>
-                    )}
-                  </div>
-                </button>
-                {!n.read && (
-                  <button
-                    onClick={() => markRead.mutate(n.id)}
-                    className="shrink-0 self-center rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-100"
-                    title="סמן כנקרא"
-                    type="button"
-                  >
-                    סמן כנקרא
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
+      {markRead.isError && <ErrorText className="mb-3">הסימון נכשל. יש לנסות שוב</ErrorText>}
+      <ul className="card divide-y divide-gray-200">
+        {notifications.map((notification) => (
+          <NotificationRow
+            key={notification.id}
+            notification={notification}
+            onRead={() => markRead.mutate(notification.id)}
+          />
+        ))}
+      </ul>
       <InfiniteScrollTrigger
-        onTrigger={() => fetchNextPage()}
-        hasMore={!!hasNextPage}
-        isLoading={isFetchingNextPage}
+        onTrigger={list.fetchNextPage}
+        hasMore={list.hasNextPage}
+        isLoading={list.isFetchingNextPage}
       />
-    </div>
+    </>
+  );
+}
+
+interface NotificationRowProps {
+  notification: NotificationItem;
+  onRead: () => void;
+}
+
+function NotificationRow({ notification, onRead }: NotificationRowProps) {
+  const { entityType, entityId, message, read, createdAt } = notification;
+  const link = getNotificationLink(entityType, entityId);
+
+  return (
+    <li className={`flex items-center gap-3 px-4 py-3 ${read ? '' : 'bg-blue-50'}`}>
+      <div className="flex-1">
+        <p className={read ? 'text-gray-700' : 'font-medium'}>
+          {link ? (
+            <Link href={link} className="hover:underline" onClick={read ? undefined : onRead}>
+              {message}
+            </Link>
+          ) : (
+            message
+          )}
+        </p>
+        <time dateTime={createdAt} className="text-xs text-gray-600">
+          {formatHebrewDateTime(createdAt)}
+        </time>
+      </div>
+      {!read && (
+        <button type="button" className="link shrink-0 text-sm" onClick={onRead}>
+          סימון כנקרא
+        </button>
+      )}
+    </li>
   );
 }

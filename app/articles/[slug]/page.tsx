@@ -1,149 +1,119 @@
-import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { findArticleBySlug } from '@/db/article-repository';
 import {
-  listPendingRevisionsByArticle,
-  findRevisionById,
   findActiveRevisionByArticleAndUser,
+  findRevisionById,
+  listPendingRevisionsByArticle,
 } from '@/db/revision-repository';
 import { getCurrentUser } from '@/lib/auth-utils';
-import { getImageStatusMap } from '@/lib/image-status-map';
-import { ContentRenderer } from '@/ui/components/content-renderer';
-import { StatusBadge } from '@/ui/components/status-badge';
-import { ProposeRevisionButton } from './propose-revision-button';
-import { OpinionList } from '@/ui/components/opinion-list';
-import { ContentSidebar } from '@/ui/components/tiptap-editor/content-sidebar';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { getImageStatusMap } from '@/lib/image-status-map';
+import { revisionPath } from '@/lib/revision-paths';
+import { ContentRenderer } from '@/ui/components/content-renderer';
+import { DocumentLayout, SnapshotTags } from '@/ui/components/document-layout';
+import { OpinionList } from '@/ui/components/opinion-list';
+import { EmptyState, Page } from '@/ui/components/page';
+import { StatusBadge } from '@/ui/components/status-badge';
+import { ContentSidebar } from '@/ui/components/tiptap-editor/content-sidebar';
+import { ProposeRevisionButton } from './propose-revision-button';
 
-export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
+interface ArticlePageProps {
+  params: Promise<{ slug: string }>;
+}
+
+const loadArticle = cache(findArticleBySlug);
+
+export async function generateMetadata({ params }: ArticlePageProps): Promise<Metadata> {
+  const article = await loadArticle((await params).slug);
+  return { title: article?.title };
+}
+
+export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug } = await params;
-  const [article, currentUser] = await Promise.all([findArticleBySlug(slug), getCurrentUser()]);
-
+  const [article, viewer] = await Promise.all([loadArticle(slug), getCurrentUser()]);
   if (!article) notFound();
 
-  const [currentRevision, pendingRevisions, existingActiveRevision] = await Promise.all([
+  const [currentRevision, pendingRevisions, ownActiveRevision] = await Promise.all([
     article.currentRevisionId ? findRevisionById(article.currentRevisionId) : null,
     listPendingRevisionsByArticle(article.id),
-    currentUser
-      ? findActiveRevisionByArticleAndUser(article.id, currentUser.id)
-      : Promise.resolve(null),
+    viewer ? findActiveRevisionByArticleAndUser(article.id, viewer.id) : null,
   ]);
-
-  const isOwner = !!currentRevision && currentUser?.id === currentRevision.createdByUserId;
-  const imageStatuses = currentRevision ? await getImageStatusMap(currentRevision.id) : {};
-
-  const snap = article.snapshot;
-  const topics = Array.isArray(snap?.topicsSnapshot)
-    ? (snap.topicsSnapshot as Array<{ text: string }>)
-    : [];
-  const sages = Array.isArray(snap?.sagesSnapshot)
-    ? (snap.sagesSnapshot as Array<{ text: string }>)
-    : [];
-
-  const isVerified = currentUser?.status === 'VerifiedUser';
+  const imageStatuses = await getImageStatusMap(currentRevision?.content);
+  const isVerified = viewer?.status === 'VerifiedUser';
 
   return (
-    <main className="px-4 py-8" dir="rtl">
-      {/* Article header — full width above the flex layout */}
-      <div className="mb-6">
-        <h1 className="mb-2 text-3xl font-bold">{article.title}</h1>
-        {topics.length > 0 && (
-          <p className="mb-1 text-sm text-gray-600">
-            נושאים: {topics.map((t) => t.text).join(', ')}
-          </p>
-        )}
-        {sages.length > 0 && (
-          <p className="mb-1 text-sm text-gray-600">חכמים: {sages.map((s) => s.text).join(', ')}</p>
-        )}
-        <div className="mt-3 flex gap-3">
-          <Link
-            href={`/articles/${slug}/revisions`}
-            className="text-sm text-blue-600 hover:underline"
-          >
+    <Page
+      width="wide"
+      title={<span className="font-serif text-4xl">{article.title}</span>}
+      subtitle={<SnapshotTags snapshot={article.snapshot} />}
+      actions={
+        <>
+          <Link href={`/articles/${slug}/revisions`} className="link text-sm">
             היסטוריית גרסאות
           </Link>
           {isVerified && (
             <ProposeRevisionButton
               articleId={article.id}
               slug={slug}
-              existingActiveRevisionId={existingActiveRevision?.id ?? null}
+              existingActiveRevisionId={ownActiveRevision?.id ?? null}
             />
           )}
-        </div>
-      </div>
-
-      <div className="flex gap-6">
-        {/* Article content */}
-        <div className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-          {currentRevision ? (
+        </>
+      }
+    >
+      <DocumentLayout
+        sidebar={
+          currentRevision &&
+          article.snapshot && (
+            <ContentSidebar snapshot={article.snapshot} content={currentRevision.content} />
+          )
+        }
+        aside={
+          <OpinionList
+            slug={slug}
+            articleId={article.id}
+            currentRevisionId={article.currentRevisionId}
+            viewerId={viewer?.id ?? null}
+            canWrite={isVerified}
+          />
+        }
+      >
+        {currentRevision ? (
+          <article className="card p-6 sm:p-8">
             <ContentRenderer
               content={currentRevision.content}
-              isOwner={isOwner}
+              isOwner={viewer?.id === currentRevision.createdByUserId}
               imageStatuses={imageStatuses}
             />
-          ) : (
-            <p className="text-gray-400">אין תוכן עדיין.</p>
-          )}
-        </div>
-
-        {/* Entity sidebar (sources, topics, references, sages) */}
-        {currentRevision && article.snapshot && (
-          <aside className="w-44 shrink-0">
-            <ContentSidebar
-              readOnly
-              snapshot={article.snapshot}
-              content={currentRevision.content}
-            />
-          </aside>
+          </article>
+        ) : (
+          <EmptyState>אין תוכן עדיין.</EmptyState>
         )}
+      </DocumentLayout>
 
-        {/* Opinion list */}
-        <OpinionList
-          slug={slug}
-          currentUserId={currentUser?.id ?? null}
-          isVerified={isVerified}
-          articleId={article.id}
-          articleCurrentRevisionId={article.currentRevisionId ?? null}
-        />
-      </div>
-
-      {/* Pending revisions — full width below the columns */}
       {pendingRevisions.length > 0 && (
-        <section className="mt-8">
+        <section className="mt-10">
           <h2 className="mb-3 text-lg font-semibold">הצעות עדכון ממתינות</h2>
-          <ul className="space-y-2">
-            {pendingRevisions.map((rev) => (
-              <li
-                key={rev.id}
-                className="flex items-center justify-between rounded-md border border-gray-200 bg-white px-4 py-3"
-              >
+          <ul className="card divide-y divide-gray-200">
+            {pendingRevisions.map((revision) => (
+              <li key={revision.id} className="flex items-center justify-between gap-4 px-4 py-3">
                 <div>
-                  <Link
-                    href={`/articles/${slug}/propose/${rev.id}`}
-                    className="font-medium text-blue-600 hover:underline"
-                  >
-                    {rev.title}
+                  <Link href={revisionPath(revision)} className="link font-medium">
+                    {revision.title}
                   </Link>
-                  <p className="text-xs text-gray-500">
-                    {rev.createdBy.name} · {formatHebrewDate(rev.createdAt)}
+                  <p className="text-sm text-gray-600">
+                    {revision.createdBy.name} · {formatHebrewDate(revision.createdAt)}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge type="requestStatus" value={rev.status} />
-                  {currentUser?.id === rev.createdByUserId && (
-                    <Link
-                      href={`/articles/${slug}/propose/${rev.id}/edit`}
-                      className="text-xs text-blue-600 hover:underline"
-                    >
-                      ערוך
-                    </Link>
-                  )}
-                </div>
+                <StatusBadge type="requestStatus" value={revision.status} />
               </li>
             ))}
           </ul>
         </section>
       )}
-    </main>
+    </Page>
   );
 }

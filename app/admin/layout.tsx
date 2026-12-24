@@ -1,41 +1,35 @@
+import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
+import { canApproveImage, canApproveRevision } from '@/domain/permissions/rules';
+import type { UserRole } from '@/domain/types';
 import { getCurrentUser } from '@/lib/auth-utils';
+import { AdminNav } from '@/ui/components/admin/admin-nav';
 
-const NAV_ITEMS = [
+const NAV_ITEMS: Array<{ href: string; label: string; isAllowed?: (role: UserRole) => boolean }> = [
   { href: '/admin', label: 'לוח בקרה' },
-  { href: '/admin/revisions', label: 'גרסאות' },
+  { href: '/admin/revisions', label: 'גרסאות', isAllowed: canApproveRevision },
   { href: '/admin/minor-changes', label: 'שינויים מינוריים' },
   { href: '/admin/images', label: 'תמונות' },
-  { href: '/admin/missing-sources', label: 'מקורות מבוקשים' },
+  { href: '/admin/missing-sources', label: 'מקורות חסרים' },
   { href: '/admin/topics', label: 'נושאים' },
   { href: '/admin/sages', label: 'חכמים' },
   { href: '/admin/users', label: 'משתמשים' },
 ];
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const user = await getCurrentUser();
-  if (!user || (user.role !== 'Admin' && user.role !== 'Senior' && user.role !== 'Moderator')) {
-    redirect('/');
-  }
+/**
+ * The navigation around the admin pages. The redirect here is a courtesy: a
+ * layout isn't rendered again on every navigation, so each page checks the
+ * viewer's role by itself.
+ */
+export default async function AdminLayout({ children }: { children: ReactNode }) {
+  const viewer = await getCurrentUser();
+  if (!viewer || !canApproveImage(viewer.role)) redirect('/');
 
+  const items = NAV_ITEMS.filter(({ isAllowed }) => isAllowed?.(viewer.role) ?? true);
   return (
-    <div className="flex min-h-screen" dir="rtl">
-      <aside className="w-48 shrink-0 border-l border-gray-200 bg-gray-50 p-4">
-        <h2 className="mb-4 text-sm font-bold text-gray-700">ניהול</h2>
-        <nav className="space-y-1">
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="block rounded-md px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      </aside>
-      <main className="flex-1 p-6">{children}</main>
+    <div className="mx-auto w-full max-w-400 md:flex">
+      <AdminNav items={items.map(({ href, label }) => ({ href, label }))} />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }

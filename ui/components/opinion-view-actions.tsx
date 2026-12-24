@@ -2,117 +2,92 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import type { ClusterVisibility } from '@/domain/types';
+import { useAction } from '@/ui/hooks/use-action';
+import { api } from '@/ui/lib/api';
+import { ConfirmDialog } from './confirm-dialog';
+import { DeleteOpinionButton } from './delete-opinion-button';
+import { ErrorText } from './error-text';
 
 interface OpinionViewActionsProps {
   responseId: string;
-  editHref: string;
-  initialPublished: boolean;
-  clusterVisibility: 'Private' | 'Shared' | 'Public';
+  isPublished: boolean;
+  clusterVisibility: ClusterVisibility;
+  /** An author who isn't verified may only hide or delete the opinion. */
+  canWrite: boolean;
+  editPath: string;
+  articlePath: string;
 }
-
-const EDIT_CONFIRM_MESSAGE =
-  'כאשר אתה עובר למצב עריכה, הדעה הזו תהיה מוסתרת מהקהילה, עד לאחר שתסיים לערוך, תצא ממצב עריכה, ותאשר פרסום';
 
 export function OpinionViewActions({
   responseId,
-  editHref,
-  initialPublished,
+  isPublished,
   clusterVisibility,
+  canWrite,
+  editPath,
+  articlePath,
 }: OpinionViewActionsProps) {
   const router = useRouter();
-  const [published, setPublished] = useState(initialPublished);
-  const [busy, setBusy] = useState<'publish' | 'unpublish' | 'edit' | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState(false);
+  const { pending, error, run } = useAction();
 
-  async function patchPublished(next: boolean): Promise<boolean> {
-    const res = await fetch(`/api/opinions/${responseId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ published: next }),
-    });
-    if (!res.ok) {
-      const text = await res.text();
-      let msg = `שגיאה (HTTP ${res.status})`;
-      try {
-        const j = JSON.parse(text) as { error?: { message?: string } };
-        if (j.error?.message) msg = j.error.message;
-      } catch {
-        /* not JSON */
-      }
-      setError(msg);
-      return false;
-    }
-    setPublished(next);
-    return true;
+  const setPublished = (published: boolean) =>
+    run(() => api(`/api/opinions/${responseId}`, { method: 'PATCH', body: { published } }));
+
+  async function togglePublished() {
+    if (await setPublished(!isPublished)) router.refresh();
   }
 
-  async function handlePublish() {
-    setError(null);
-    setBusy('publish');
-    try {
-      if (await patchPublished(true)) router.refresh();
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleUnpublish() {
-    setError(null);
-    setBusy('unpublish');
-    try {
-      if (await patchPublished(false)) router.refresh();
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleEdit() {
-    setError(null);
-    // Confirmation only when currently visible to the community.
-    if (published && clusterVisibility !== 'Private') {
-      if (!confirm(EDIT_CONFIRM_MESSAGE)) return;
-    }
-    setBusy('edit');
-    try {
-      // If published, unpublish first so the response is hidden during editing.
-      if (published) {
-        if (!(await patchPublished(false))) return;
-      }
-      router.push(editHref);
-    } finally {
-      setBusy(null);
-    }
+  async function edit() {
+    const hidden = !isPublished || (await setPublished(false));
+    setWarning(false);
+    if (hidden) router.push(editPath);
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex items-center gap-2">
-        {published ? (
-          <button
-            onClick={handleUnpublish}
-            disabled={busy !== null}
-            className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            {busy === 'unpublish' ? 'מבטל פרסום...' : 'בטל פרסום'}
-          </button>
-        ) : (
-          <button
-            onClick={handlePublish}
-            disabled={busy !== null}
-            className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
-          >
-            {busy === 'publish' ? 'מפרסם...' : 'פרסם'}
-          </button>
-        )}
+    <div className="flex flex-wrap items-center gap-2">
+      <ErrorText>{error}</ErrorText>
+      {(canWrite || isPublished) && (
         <button
-          onClick={handleEdit}
-          disabled={busy !== null}
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
+          type="button"
+          className={`btn ${isPublished ? 'btn-secondary' : 'btn-success'}`}
+          onClick={() => void togglePublished()}
+          disabled={pending}
         >
-          {busy === 'edit' ? 'פותח עריכה...' : 'ערוך'}
+          {isPublished ? 'ביטול הפרסום' : 'פרסום'}
         </button>
-      </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      )}
+      {canWrite ? (
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() =>
+            isPublished && clusterVisibility !== 'Private' ? setWarning(true) : void edit()
+          }
+          disabled={pending}
+        >
+          עריכה
+        </button>
+      ) : (
+        <DeleteOpinionButton responseId={responseId} redirectTo={articlePath} />
+      )}
+      <ConfirmDialog
+        open={warning}
+        onClose={() => setWarning(false)}
+        title="מעבר לעריכה"
+        actions={[
+          {
+            label: 'מעבר לעריכה',
+            onClick: () => void edit(),
+            variant: 'primary',
+            disabled: pending,
+          },
+          { label: 'ביטול', onClick: () => setWarning(false), variant: 'secondary' },
+        ]}
+      >
+        כאשר אתה עובר למצב עריכה, הדעה הזו תהיה מוסתרת מהקהילה, עד לאחר שתסיים לערוך, תצא ממצב
+        עריכה, ותאשר פרסום
+      </ConfirmDialog>
     </div>
   );
 }

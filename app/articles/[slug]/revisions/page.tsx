@@ -1,9 +1,13 @@
-import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { findArticleBySlug } from '@/db/article-repository';
 import { listRevisionsByArticle } from '@/db/revision-repository';
-import { StatusBadge } from '@/ui/components/status-badge';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { EmptyState, Page } from '@/ui/components/page';
+import { StatusBadge } from '@/ui/components/status-badge';
+
+export const metadata: Metadata = { title: 'היסטוריית גרסאות' };
 
 export default async function ArticleRevisionsPage({
   params,
@@ -15,39 +19,43 @@ export default async function ArticleRevisionsPage({
   if (!article) notFound();
 
   const revisions = await listRevisionsByArticle(article.id);
-  const approved = revisions.filter((r) => r.status === 'Approved');
+  const approved = revisions.filter((revision) => revision.status === 'Approved');
 
   return (
-    <main className="px-4 py-8">
-      <h1 className="mb-2 text-xl font-bold">היסטוריית גרסאות</h1>
-      <p className="mb-6 text-sm text-gray-500">
-        <Link href={`/articles/${slug}`} className="text-blue-600 hover:underline">
-          ← {article.title}
+    <Page
+      width="narrow"
+      title="היסטוריית גרסאות"
+      subtitle={
+        <Link href={`/articles/${slug}`} className="link">
+          {article.title}
         </Link>
-      </p>
-
+      }
+    >
       {approved.length === 0 ? (
-        <p className="text-gray-500">אין גרסאות מאושרות.</p>
+        <EmptyState>אין גרסאות מאושרות.</EmptyState>
       ) : (
-        <ul className="space-y-2">
-          {approved.map((rev) => (
-            <li key={rev.id}>
+        <ul className="card divide-y divide-gray-200">
+          {approved.map((revision) => (
+            <li key={revision.id}>
               <Link
-                href={`/articles/${slug}/revisions/${rev.id}`}
-                className="flex items-center justify-between rounded-md border border-gray-200 bg-white px-4 py-3 hover:bg-gray-50"
+                href={`/articles/${slug}/revisions/${revision.id}`}
+                className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-gray-50"
               >
-                <div>
-                  <p className="font-medium">{rev.title}</p>
-                  <p className="text-xs text-gray-500">
-                    {rev.createdBy.name} · {formatHebrewDate(rev.createdAt)}
-                  </p>
-                </div>
-                <StatusBadge type="requestStatus" value={rev.status} />
+                <span>
+                  <span className="font-medium">{revision.title}</span>
+                  <span className="block text-sm text-gray-600">
+                    {revision.createdBy.name} · {formatHebrewDate(revision.createdAt)}
+                  </span>
+                </span>
+                <StatusBadge
+                  type="requestStatus"
+                  value={revision.id === article.currentRevisionId ? 'Current' : revision.status}
+                />
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </main>
+    </Page>
   );
 }

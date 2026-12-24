@@ -1,66 +1,108 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { toErrorMessage } from '@/ui/lib/api';
 
-interface UseAutoSaveOptions {
-  enabled: boolean;
-  delay: number;
-  onSave: () => Promise<void>;
+export type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
+
+interface AutoSaveOptions {
+  /** Sends what is on the screen now. */
+  save: () => Promise<unknown>;
+  /** Holds saving back until everything `save` sends has loaded. */
+  ready?: boolean;
+  delayMs?: number;
 }
 
-interface UseAutoSaveResult {
-  saving: boolean;
-  lastSaved: Date | null;
-  error: string | null;
-  triggerSave: () => void;
-}
+/**
+ * Saves a moment after the last change, and once more when leaving the page
+ * within the app. Requests never overlap: changes made during a save go out
+ * together after it, so an older text can't overwrite a newer one.
+ */
+export function useAutoSave({ save, ready = true, delayMs = 1500 }: AutoSaveOptions) {
+  const [status, setStatus] = useState<SaveStatus>('idle');
+  const [error, setError] = useState('');
 
-export function useAutoSave({ enabled, delay, onSave }: UseAutoSaveOptions): UseAutoSaveResult {
-  const [saving, setSaving] = useState(false);
-  const [lastSaved, setLastSaved] = useState<Date | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const saveRef = useRef(save);
+  const readyRef = useRef(ready);
+  const isDirty = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const inFlight = useRef<Promise<unknown> | null>(null);
 
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingRef = useRef(false);
-  const savingRef = useRef(false);
-  const onSaveRef = useRef(onSave);
-  onSaveRef.current = onSave;
+  useLayoutEffect(() => {
+    saveRef.current = save;
+    readyRef.current = ready;
+  });
 
-  const doSave = useCallback(async () => {
-    if (savingRef.current) {
-      pendingRef.current = true;
-      return;
-    }
-    savingRef.current = true;
-    setSaving(true);
-    setError(null);
+  /** Saves right away if anything changed. Rejects when the save fails. */
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current);
+    while (inFlight.current) await inFlight.current;
+    if (!isDirty.current) return;
+
+    isDirty.current = false;
+    setStatus('saving');
+    const request = saveRef.current();
+    inFlight.current = request
+      .catch(() => {})
+      .finally(() => {
+        inFlight.current = null;
+      });
     try {
-      await onSaveRef.current();
-      setLastSaved(new Date());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'שגיאה בשמירה');
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-      if (pendingRef.current) {
-        pendingRef.current = false;
-        doSave();
-      }
+      await request;
+      setError('');
+      setStatus(isDirty.current ? 'unsaved' : 'saved');
+    } catch (cause) {
+      isDirty.current = true;
+      setError(toErrorMessage(cause));
+      setStatus('error');
+      throw cause;
     }
   }, []);
 
-  const triggerSave = useCallback(() => {
-    if (!enabled) return;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(doSave, delay);
-  }, [enabled, delay, doSave]);
+  const schedule = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      // The failure is already shown through `error`.
+      if (readyRef.current) flush().catch(() => {});
+    }, delayMs);
+  }, [flush, delayMs]);
 
-  // Cleanup timer on unmount
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
+  /** Reports a change. */
+  const touch = useCallback(() => {
+    isDirty.current = true;
+    setStatus((current) => (current === 'saving' ? current : 'unsaved'));
+    schedule();
+  }, [schedule]);
+
+  /** Gives up unsaved changes, for a document that is about to be deleted. */
+  const discard = useCallback(() => {
+    clearTimeout(timer.current);
+    isDirty.current = false;
+    setStatus('idle');
   }, []);
 
-  return { saving, lastSaved, error, triggerSave };
+  useEffect(() => {
+    if (ready && isDirty.current) schedule();
+  }, [ready, schedule]);
+
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      if (isDirty.current && readyRef.current) flush().catch(() => {});
+    },
+    [flush],
+  );
+
+  const isUnsaved = status === 'unsaved' || status === 'saving' || status === 'error';
+  return {
+    status,
+    error,
+    touch,
+    flush,
+    discard,
+    /** Closing the tab now would lose changes. */
+    isUnsaved,
+    /** So would a link in the app, although leaving saves once more. */
+    isStuck: status === 'error' || (isUnsaved && !ready),
+  };
 }

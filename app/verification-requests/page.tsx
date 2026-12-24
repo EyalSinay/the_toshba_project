@@ -1,44 +1,40 @@
-import { redirect } from 'next/navigation';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getCurrentUser } from '@/lib/auth-utils';
 import { findPendingRequestsByVerifier } from '@/db/verification-repository';
-import { StatusBadge } from '@/ui/components/status-badge';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { requirePageViewer } from '@/lib/page-guards';
+import { EmptyState, Page } from '@/ui/components/page';
+
+export const metadata: Metadata = { title: 'בקשות אימות' };
 
 export default async function VerificationRequestsPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect('/login?callbackUrl=/verification-requests');
-
-  const requests = await findPendingRequestsByVerifier(user.id);
+  const viewer = await requirePageViewer('/verification-requests');
+  const requests = await findPendingRequestsByVerifier(viewer.id);
 
   return (
-    <main className="px-4 py-8">
-      <h1 className="mb-6 text-2xl font-bold">בקשות אימות ממתינות</h1>
-
+    <Page title="בקשות אימות שממתינות לך" width="narrow">
       {requests.length === 0 ? (
-        <p className="text-gray-500">אין בקשות ממתינות</p>
+        <EmptyState>אין בקשות ממתינות.</EmptyState>
       ) : (
-        <ul className="space-y-3">
-          {requests.map((req) => (
-            <li key={req.id}>
+        <ul className="card divide-y divide-gray-200">
+          {requests.map((request) => (
+            <li key={request.id}>
               <Link
-                href={`/verification-requests/${req.id}`}
-                className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-4 shadow-sm hover:bg-gray-50"
+                href={`/verification-requests/${request.id}`}
+                className="block px-4 py-4 hover:bg-gray-50"
               >
-                <div>
-                  <p className="font-medium">{req.requester.name}</p>
-                  <p className="text-sm text-gray-500">{req.requester.email}</p>
-                  <p className="mt-1 line-clamp-1 text-sm text-gray-600">{req.message}</p>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                  <StatusBadge type="requestStatus" value={req.status} />
-                  <span className="text-xs text-gray-400">{formatHebrewDate(req.createdAt)}</span>
-                </div>
+                <span className="flex justify-between gap-4">
+                  <span className="font-medium">{request.requester.name}</span>
+                  <span className="text-sm text-gray-600">
+                    {formatHebrewDate(request.createdAt)}
+                  </span>
+                </span>
+                <span className="mt-1 line-clamp-1 text-sm text-gray-700">{request.message}</span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </main>
+    </Page>
   );
 }

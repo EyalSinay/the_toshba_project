@@ -1,92 +1,75 @@
-import { redirect } from 'next/navigation';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getCurrentUser } from '@/lib/auth-utils';
+import { redirect } from 'next/navigation';
+import { createPrintList } from '@/application/print-list/create-print-list';
 import { listPrintListsByUser } from '@/db/print-list-repository';
+import { readPrintListSettings } from '@/domain/print-list/settings';
+import { requireVerified } from '@/lib/auth-utils';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { requirePageViewer } from '@/lib/page-guards';
+import { ActionButton } from '@/ui/components/action-button';
+import { EmptyState, Page } from '@/ui/components/page';
+
+export const metadata: Metadata = { title: 'רשימות הדפסה' };
+
+async function createEmptyList() {
+  'use server';
+  const list = await createPrintList({ user: await requireVerified(), settings: {} });
+  redirect(`/print-lists/${list.id}`);
+}
 
 export default async function PrintListsPage() {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) redirect('/login?callbackUrl=/print-lists');
-
-  const lists = await listPrintListsByUser(currentUser.id);
-
-  async function handleCreate() {
-    'use server';
-    const res = await fetch(
-      `${process.env.NEXTAUTH_URL ?? 'http://localhost:3000'}/api/print-lists`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings: {} }),
-      },
-    );
-    if (res.ok) {
-      const json = await res.json();
-      redirect(`/print-lists/${json.data.id}`);
-    }
-  }
+  const viewer = await requirePageViewer('/print-lists');
+  const lists = await listPrintListsByUser(viewer.id);
 
   return (
-    <main className="px-4 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">רשימות הדפסה</h1>
-      </div>
-
+    <Page
+      title="רשימות הדפסה"
+      width="narrow"
+      actions={
+        viewer.status === 'VerifiedUser' && (
+          <form action={createEmptyList}>
+            <button type="submit" className="btn btn-primary">
+              רשימה חדשה
+            </button>
+          </form>
+        )
+      }
+    >
       {lists.length === 0 ? (
-        <p className="text-gray-500">אין רשימות הדפסה עדיין.</p>
+        <EmptyState>אין עדיין רשימות. רשימה מאגדת כמה מאמרים להדפסה אחת.</EmptyState>
       ) : (
-        <div className="space-y-2">
+        <ul className="card divide-y divide-gray-200">
           {lists.map((list) => {
-            const settings = list.settings as {
-              articleIds?: string[];
-            } | null;
-            const articleCount = settings?.articleIds?.length ?? 0;
-
+            const count = readPrintListSettings(list.settings).articleIds?.length ?? 0;
             return (
-              <div
-                key={list.id}
-                className="flex items-center justify-between rounded-md border border-gray-200 bg-white px-4 py-3"
-              >
-                <div>
-                  <Link
-                    href={`/print-lists/${list.id}`}
-                    className="font-medium text-blue-600 hover:underline"
-                  >
-                    רשימת הדפסה
+              <li key={list.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                <Link href={`/print-lists/${list.id}`} className="link font-medium">
+                  רשימה מתאריך {formatHebrewDate(list.createdAt)}
+                </Link>
+                <div className="flex items-center gap-4 text-sm">
+                  <span className="text-gray-600">
+                    {count === 1 ? 'מאמר אחד' : `${count} מאמרים`}
+                  </span>
+                  <Link href={`/print-lists/${list.id}/print`} className="link">
+                    הדפסה
                   </Link>
-                  <p className="text-xs text-gray-500">
-                    {articleCount} מאמרים · {formatHebrewDate(list.createdAt)}
-                  </p>
+                  <ActionButton
+                    label="מחיקה"
+                    className="text-red-700 hover:underline"
+                    request={{ url: `/api/print-lists/${list.id}`, method: 'DELETE' }}
+                    confirm={{
+                      title: 'מחיקת הרשימה',
+                      message: 'הרשימה תימחק. המאמרים שבה לא יושפעו.',
+                      variant: 'danger',
+                    }}
+                  />
                 </div>
-                <div className="flex gap-2">
-                  <Link
-                    href={`/print-lists/${list.id}`}
-                    className="text-xs text-blue-600 hover:underline"
-                  >
-                    ערוך
-                  </Link>
-                  <Link
-                    href={`/print-lists/${list.id}/print`}
-                    target="_blank"
-                    className="text-xs text-gray-600 hover:underline"
-                  >
-                    הדפס
-                  </Link>
-                </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
-
-      <form action={handleCreate} className="mt-4">
-        <button
-          type="submit"
-          className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-        >
-          רשימה חדשה
-        </button>
-      </form>
-    </main>
+    </Page>
   );
 }

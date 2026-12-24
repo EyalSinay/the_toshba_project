@@ -1,39 +1,42 @@
-import { redirect } from 'next/navigation';
-import { getCurrentUser } from '@/lib/auth-utils';
+import type { Metadata } from 'next';
+import Link from 'next/link';
 import { findPendingRequestByRequester } from '@/db/verification-repository';
-import { VerificationRequestForm } from './verification-request-form';
+import { requirePageViewer } from '@/lib/page-guards';
+import { Page } from '@/ui/components/page';
 import { PendingRequestPanel } from './pending-request-panel';
+import { VerificationRequestForm } from './verification-request-form';
 
-export default async function VerificationRequestPage() {
-  const user = await getCurrentUser();
-  if (!user) redirect('/login?callbackUrl=/verification/request');
+export const metadata: Metadata = { title: 'בקשת אימות' };
 
-  if (user.status === 'VerifiedUser') {
+export default async function RequestVerificationPage() {
+  const viewer = await requirePageViewer('/verification/request');
+  if (viewer.status === 'VerifiedUser') {
     return (
-      <main className="px-4 py-8 text-center">
-        <p className="text-gray-600">החשבון שלך כבר מאומת.</p>
-        <a href={`/users/${user.id}`} className="mt-4 inline-block text-blue-600 underline">
+      <Page title="החשבון שלך מאומת" width="narrow">
+        <Link href={`/users/${viewer.id}`} className="link">
           לפרופיל שלי
-        </a>
-      </main>
+        </Link>
+      </Page>
     );
   }
 
-  const pending = await findPendingRequestByRequester(user.id);
-
+  const pending = await findPendingRequestByRequester(viewer.id);
   return (
-    <main className="px-4 py-8">
-      <h1 className="mb-6 text-2xl font-bold">בקשת אימות</h1>
+    <Page
+      title="בקשת אימות"
+      subtitle="משתמש מאומת שמכיר אותך מאשר את הבקשה, ואז אפשר לכתוב, להסכים ולהגיב."
+      width="narrow"
+    >
       {pending ? (
         <PendingRequestPanel
           requestId={pending.id}
           verifierName={pending.verifier.name}
           message={pending.message}
-          createdAt={pending.createdAt.toISOString()}
+          createdAt={pending.createdAt}
         />
       ) : (
-        <VerificationRequestForm userId={user.id} />
+        <VerificationRequestForm />
       )}
-    </main>
+    </Page>
   );
 }

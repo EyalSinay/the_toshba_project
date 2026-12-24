@@ -1,108 +1,138 @@
 'use client';
 
-import { useMemo } from 'react';
-import { useInfiniteList } from '@/ui/hooks/use-infinite-list';
-import { useArticlesViewBundle } from '@/ui/hooks/use-articles-view-bundle';
-import { useArticlesViewConfig } from '@/ui/hooks/use-articles-view-config';
+import { useMemo, useState } from 'react';
+import {
+  DEFAULT_ARTICLES_VIEW_CONFIG,
+  type ArticlesViewConfig,
+} from '@/domain/articles-list/view-config';
+import { ErrorText } from '@/ui/components/error-text';
 import { InfiniteScrollTrigger } from '@/ui/components/infinite-scroll-trigger';
-import { ArticlesSearchBar } from './search-bar';
+import { useArticlesViews } from '@/ui/hooks/use-articles-views';
+import { useAutoSave } from '@/ui/hooks/use-auto-save';
+import { useDebouncedValue } from '@/ui/hooks/use-debounced-value';
+import { useInfiniteList } from '@/ui/hooks/use-infinite-list';
 import { ArticlesTableHeader } from './table-header';
-import { ArticlesTableRows } from './table-rows';
+import { ArticlesTableRows, type ArticleRow } from './table-rows';
 import { ArticlesViewSwitcher } from './view-switcher';
-import type { ArticleRow } from './table-types';
 
-interface Props {
-  // Server-known auth state. The bundle is fetched client-side only when the
-  // user is logged in; anonymous visitors stick with the default view and
-  // skip the auth-only API call entirely.
+/** The articles, sorted and filtered by the reader's active view. */
+export function ArticlesTable({ isAuthenticated }: { isAuthenticated: boolean }) {
+  const store = useArticlesViews(isAuthenticated);
+  if (store.isLoading) return <p className="text-gray-600">טוען…</p>;
+  // Each view starts from its own saved state.
+  return (
+    <ArticlesViewTable
+      key={store.activeView?.id ?? 'default'}
+      store={store}
+      isAuthenticated={isAuthenticated}
+    />
+  );
+}
+
+interface ArticlesViewTableProps {
+  store: ReturnType<typeof useArticlesViews>;
   isAuthenticated: boolean;
 }
 
-function buildParams(config: ReturnType<typeof useArticlesViewConfig>['config']) {
-  const p: Record<string, string> = { limit: '20' };
-  if (config.search.text.trim()) p.search = config.search.text.trim();
-  if (config.search.includeContent) p.searchInContent = 'true';
-  p.sort = config.sort.col;
-  p.dir = config.sort.dir;
-  if (config.filters.books.length > 0) p.books = config.filters.books.join(',');
-  if (config.filters.topics.length > 0)
-    p.topicIds = config.filters.topics.map((t) => t.id).join(',');
-  if (config.filters.sages.length > 0) p.sageIds = config.filters.sages.map((s) => s.id).join(',');
-  if (config.filters.sources.length > 0)
-    p.sourceIds = config.filters.sources.map((s) => s.id).join(',');
-  return p;
-}
-
-export function ArticlesTable({ isAuthenticated }: Props) {
-  const { bundle, loading: bundleLoading, reload } = useArticlesViewBundle(isAuthenticated);
-
-  const views = bundle?.views ?? [];
-  const activeViewId = bundle?.activeViewId ?? null;
-  const { config, setConfig, isDirtyDefault, resetToDefault } = useArticlesViewConfig({
-    activeViewId,
-    views,
+function ArticlesViewTable({ store, isAuthenticated }: ArticlesViewTableProps) {
+  const { activeView } = store;
+  const [config, setConfig] = useState(activeView?.config ?? DEFAULT_ARTICLES_VIEW_CONFIG);
+  const { error: saveError, touch } = useAutoSave({
+    save: async () => {
+      if (activeView) await store.saveConfig(activeView.id, config);
+    },
+    delayMs: 500,
   });
 
-  const params = useMemo(() => buildParams(config), [config]);
+  function changeConfig(next: ArticlesViewConfig) {
+    setConfig(next);
+    // The default view isn't stored: its changes last until it's saved under a name.
+    if (activeView) touch();
+  }
 
-  const { items, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
-    useInfiniteList<ArticleRow>({
-      url: '/api/articles',
-      queryKey: ['articles-table'],
-      params,
-    });
+  const searchText = useDebouncedValue(config.search.text, 300);
+  const params = useMemo(() => toParams(config, searchText), [config, searchText]);
+  const list = useInfiniteList<ArticleRow>({
+    url: '/api/articles',
+    queryKey: ['articles-table'],
+    params,
+  });
 
   return (
-    <div dir="rtl" className="flex flex-1 min-h-0 flex-col gap-3">
-      {isAuthenticated && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {bundleLoading && !bundle ? (
-            <span className="text-xs text-gray-400">טוען מבטים...</span>
-          ) : (
-            <ArticlesViewSwitcher
-              activeViewId={activeViewId}
-              views={views}
-              currentConfig={config}
-              isDirtyDefault={isDirtyDefault}
-              onAfterMutation={reload}
-              onResetToDefault={resetToDefault}
-            />
-          )}
-        </div>
-      )}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <input
+          type="search"
+          className="field min-w-56 flex-1"
+          aria-label="חיפוש מאמרים"
+          placeholder="חיפוש מאמרים"
+          maxLength={200}
+          value={config.search.text}
+          onChange={(event) =>
+            changeConfig({ ...config, search: { ...config.search, text: event.target.value } })
+          }
+        />
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={config.search.includeContent}
+            onChange={(event) =>
+              changeConfig({
+                ...config,
+                search: { ...config.search, includeContent: event.target.checked },
+              })
+            }
+          />
+          גם בתוכן המאמרים
+        </label>
+        {isAuthenticated && !store.isError && (
+          <ArticlesViewSwitcher
+            store={store}
+            config={config}
+            isChangedDefault={!activeView && !isDefault(config)}
+          />
+        )}
+      </div>
+      {store.isError && <ErrorText>התצוגות השמורות לא נטענו</ErrorText>}
+      <ErrorText>{saveError}</ErrorText>
 
-      <ArticlesSearchBar
-        text={config.search.text}
-        includeContent={config.search.includeContent}
-        onChange={(next) => setConfig({ ...config, search: next })}
-      />
-
-      {isLoading && items.length === 0 ? (
-        <p className="text-sm text-gray-400">טוען...</p>
-      ) : (
-        <div className="flex-1 min-h-0 overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
-          <table className="min-w-full divide-y divide-gray-200 text-sm">
-            <ArticlesTableHeader config={config} onChange={setConfig} />
-            {items.length === 0 ? (
-              <tbody>
-                <tr>
-                  <td className="px-4 py-6 text-center text-sm text-gray-500" colSpan={5}>
-                    לא נמצאו מאמרים
-                  </td>
-                </tr>
-              </tbody>
-            ) : (
-              <ArticlesTableRows articles={items} />
-            )}
-          </table>
-        </div>
-      )}
-
+      {/* The height leaves room for a filter that opens over a short list. */}
+      <div className="card min-h-120 overflow-x-auto">
+        <table className="data-table">
+          <ArticlesTableHeader config={config} onChange={changeConfig} />
+          <ArticlesTableRows articles={list.items} isStale={list.isStale} />
+        </table>
+        {list.isError && <ErrorText className="px-4 py-6">המאמרים לא נטענו</ErrorText>}
+        {!list.isError && list.items.length === 0 && (
+          <p className="px-4 py-6 text-gray-600">{list.isLoading ? 'טוען…' : 'לא נמצאו מאמרים'}</p>
+        )}
+      </div>
       <InfiniteScrollTrigger
-        onTrigger={() => fetchNextPage()}
-        hasMore={!!hasNextPage}
-        isLoading={isFetchingNextPage}
+        onTrigger={list.fetchNextPage}
+        hasMore={list.hasNextPage}
+        isLoading={list.isFetchingNextPage}
       />
     </div>
   );
+}
+
+function isDefault(config: ArticlesViewConfig): boolean {
+  return JSON.stringify(config) === JSON.stringify(DEFAULT_ARTICLES_VIEW_CONFIG);
+}
+
+/** The view as query parameters of /api/articles. */
+function toParams({ sort, filters, search }: ArticlesViewConfig, searchText: string) {
+  const ids = (refs: Array<{ id: string }>) => refs.map(({ id }) => id).join(',');
+  const params: Record<string, string> = {
+    limit: '20',
+    sort: sort.col,
+    dir: sort.dir,
+    search: searchText.trim(),
+    searchInContent: search.includeContent ? 'true' : '',
+    books: filters.books.join(','),
+    topicIds: ids(filters.topics),
+    sageIds: ids(filters.sages),
+    sourceIds: ids(filters.sources),
+  };
+  return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== ''));
 }

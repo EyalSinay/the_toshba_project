@@ -1,73 +1,97 @@
-import { getCurrentUser } from '@/lib/auth-utils';
-import { listUsers } from '@/db/user-repository';
-import type { UserRole } from '@/domain/types';
-import { StatusBadge } from '@/ui/components/status-badge';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { listUsers, type DbUser } from '@/db/user-repository';
+import {
+  canApproveImage,
+  canDirectlyVerifyUsers,
+  canManageRoles,
+  canRevokeVerification,
+} from '@/domain/permissions/rules';
+import { requireAdminViewer } from '@/lib/page-guards';
 import { ChangeRoleButton } from '@/ui/components/admin/change-role-button';
-import { VerifyUserButton } from '@/ui/components/admin/verify-user-button';
-import { RevokeVerificationButton } from '@/ui/components/admin/revoke-verification-button';
+import {
+  RevokeVerificationButton,
+  VerifyUserButton,
+} from '@/ui/components/admin/user-verification-buttons';
+import { EmptyState, Page } from '@/ui/components/page';
+import { StatusBadge } from '@/ui/components/status-badge';
+import { parseUserFilters, UserSearchForm } from '@/ui/components/user-search-form';
 
-export default async function AdminUsersPage() {
-  const [currentUser, users] = await Promise.all([getCurrentUser(), listUsers({})]);
+export const metadata: Metadata = { title: 'ניהול משתמשים' };
 
-  const isAdmin = currentUser?.role === 'Admin';
-  const canDirectlyVerify = currentUser?.role === 'Admin' || currentUser?.role === 'Senior';
+const LIMIT = 100;
+
+export default async function AdminUsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, unknown>>;
+}) {
+  const viewer = await requireAdminViewer(canApproveImage);
+  const filters = parseUserFilters(await searchParams);
+  const users = await listUsers({ ...filters, limit: LIMIT });
 
   return (
-    <div>
-      <h1 className="mb-6 text-2xl font-bold">משתמשים</h1>
-
-      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-gray-200 text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-4 py-3 text-right font-medium text-gray-600">שם</th>
-              <th className="px-4 py-3 text-right font-medium text-gray-600">אימייל</th>
-              <th className="px-4 py-3 text-right font-medium text-gray-600">סטטוס</th>
-              <th className="px-4 py-3 text-right font-medium text-gray-600">תפקיד</th>
-              <th className="px-4 py-3"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {users.map((user) => {
-              const isSelf = user.id === currentUser?.id;
-              const canChangeRole = isAdmin && !isSelf && user.status === 'VerifiedUser';
-              const canVerify =
-                canDirectlyVerify && !isSelf && user.status === 'PendingVerification';
-              const canRevoke =
-                canDirectlyVerify &&
-                !isSelf &&
-                user.status === 'VerifiedUser' &&
-                user.role === 'User';
-
-              return (
-                <tr key={user.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-medium text-gray-800">{user.name}</td>
-                  <td className="px-4 py-3 text-gray-600">{user.email}</td>
-                  <td className="px-4 py-3">
+    <Page title="משתמשים">
+      <UserSearchForm path="/admin/users" filters={filters} />
+      {users.length === 0 ? (
+        <EmptyState>לא נמצאו משתמשים.</EmptyState>
+      ) : (
+        <div className="card overflow-x-auto">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>שם</th>
+                <th>אימייל</th>
+                <th>סטטוס</th>
+                <th>תפקיד</th>
+                <th>פעולות</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => (
+                <tr key={user.id}>
+                  <td>
+                    <Link href={`/users/${user.id}`} className="link font-medium">
+                      {user.name}
+                    </Link>
+                  </td>
+                  <td>{user.email}</td>
+                  <td>
                     <StatusBadge type="userStatus" value={user.status} />
                   </td>
-                  <td className="px-4 py-3">
+                  <td>
                     <StatusBadge type="userRole" value={user.role} />
                   </td>
-                  <td className="px-4 py-3">
-                    {canVerify && <VerifyUserButton userId={user.id} userName={user.name} />}
-                    {canRevoke && (
-                      <RevokeVerificationButton userId={user.id} userName={user.name} />
-                    )}
-                    {canChangeRole && (
-                      <ChangeRoleButton
-                        userId={user.id}
-                        userName={user.name}
-                        currentRole={user.role as UserRole}
-                      />
-                    )}
-                  </td>
+                  <td>{user.id !== viewer.id && <UserActions user={user} viewer={viewer} />}</td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {users.length === LIMIT && (
+        <p className="mt-3 text-sm text-gray-600">
+          מוצגים {LIMIT} המשתמשים הראשונים. חיפוש יצמצם את הרשימה.
+        </p>
+      )}
+    </Page>
+  );
+}
+
+function UserActions({ user, viewer }: { user: DbUser; viewer: DbUser }) {
+  const target = { userId: user.id, userName: user.name };
+  if (user.status === 'PendingVerification') {
+    return canDirectlyVerifyUsers(viewer.role) && <VerifyUserButton {...target} />;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {canManageRoles(viewer.role) && (
+        // A saved change starts the select over from the new role.
+        <ChangeRoleButton key={user.role} {...target} currentRole={user.role} />
+      )}
+      {user.role === 'User' && canRevokeVerification(viewer.role) && (
+        <RevokeVerificationButton {...target} />
+      )}
     </div>
   );
 }

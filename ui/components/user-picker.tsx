@@ -1,90 +1,128 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useId, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useDebouncedValue } from '@/ui/hooks/use-debounced-value';
+import { api } from '@/ui/lib/api';
 
-interface UserOption {
+export interface UserOption {
   id: string;
   name: string;
   email: string;
 }
 
 interface UserPickerProps {
-  value: string;
-  onChange: (userId: string) => void;
+  label: string;
   placeholder?: string;
+  onSelect: (user: UserOption) => void;
+  /** Users that are already chosen or can't be. */
+  excludeIds?: ReadonlySet<string>;
 }
 
-export function UserPicker({ value, onChange, placeholder = 'חפש משתמש...' }: UserPickerProps) {
+const NO_USERS: ReadonlySet<string> = new Set();
+
+/** Searches verified users by name or email and reports the one picked. */
+export function UserPicker({
+  label,
+  placeholder = 'חיפוש לפי שם או אימייל',
+  onSelect,
+  excludeIds = NO_USERS,
+}: UserPickerProps) {
+  const listId = useId();
   const [search, setSearch] = useState('');
-  const [options, setOptions] = useState<UserOption[]>([]);
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<UserOption | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const term = useDebouncedValue(search.trim());
 
-  useEffect(() => {
-    if (!search && !open) return;
-    const timer = setTimeout(async () => {
-      const params = new URLSearchParams({ status: 'VerifiedUser' });
-      if (search) params.set('search', search);
-      const res = await fetch(`/api/users?${params}`);
-      if (res.ok) {
-        const json = await res.json();
-        setOptions(json.data ?? []);
-      }
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [search, open]);
+  const { data = [], isFetching } = useQuery({
+    queryKey: ['users', 'verified', term],
+    queryFn: ({ signal }) =>
+      api<UserOption[]>(
+        `/api/users?${new URLSearchParams({ status: 'VerifiedUser', search: term })}`,
+        { signal },
+      ),
+    enabled: open,
+    placeholderData: keepPreviousData,
+  });
+  const options = data.filter((user) => !excludeIds.has(user.id));
 
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  function handleSelect(user: UserOption) {
-    setSelected(user);
-    onChange(user.id);
-    setOpen(false);
+  function select(user: UserOption) {
+    onSelect(user);
     setSearch('');
+    setOpen(false);
+  }
+
+  function handleKeyDown(event: React.KeyboardEvent) {
+    if (event.key === 'Escape') setOpen(false);
+    if (!open || options.length === 0) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      setActiveIndex((index) => (index + step + options.length) % options.length);
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const active = options[activeIndex];
+      if (active) select(active);
+    }
   }
 
   return (
-    <div ref={containerRef} className="relative">
-      <input
-        type="text"
-        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-        placeholder={selected ? `${selected.name} (${selected.email})` : placeholder}
-        value={search}
-        onFocus={() => setOpen(true)}
-        onChange={(e) => {
-          setSearch(e.target.value);
-          setOpen(true);
-        }}
-      />
-      {/* Hidden input to carry the actual id value */}
-      <input type="hidden" value={value} />
-      {open && options.length > 0 && (
-        <ul className="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white shadow-lg">
-          {options.map((u) => (
+    <div className="relative">
+      <label>
+        <span className="field-label">{label}</span>
+        <input
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-activedescendant={
+            open && options[activeIndex] ? `${listId}-${options[activeIndex].id}` : undefined
+          }
+          autoComplete="off"
+          className="field"
+          placeholder={placeholder}
+          value={search}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={handleKeyDown}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setActiveIndex(0);
+            setOpen(true);
+          }}
+        />
+      </label>
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={label}
+          className="card absolute z-30 mt-1 max-h-60 w-full overflow-y-auto py-1 shadow-lg"
+          // Keeps the input focused, so its blur doesn't close the list before the click.
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {options.map((user, index) => (
             <li
-              key={u.id}
-              className="cursor-pointer px-3 py-2 text-sm hover:bg-gray-50"
-              onMouseDown={() => handleSelect(u)}
+              key={user.id}
+              id={`${listId}-${user.id}`}
+              role="option"
+              aria-selected={index === activeIndex}
+              className="cursor-pointer px-3 py-2 text-sm hover:bg-gray-100 aria-selected:bg-blue-50"
+              onClick={() => select(user)}
             >
-              <span className="font-medium">{u.name}</span>
-              <span className="mr-2 text-gray-500">{u.email}</span>
+              <span className="font-medium">{user.name}</span>{' '}
+              <span className="text-gray-600" dir="ltr">
+                {user.email}
+              </span>
             </li>
           ))}
+          {options.length === 0 && (
+            <li className="px-3 py-2 text-sm text-gray-600">
+              {isFetching ? 'מחפש…' : 'לא נמצאו משתמשים'}
+            </li>
+          )}
         </ul>
-      )}
-      {open && options.length === 0 && search.length > 0 && (
-        <div className="absolute z-10 mt-1 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-500 shadow-lg">
-          לא נמצאו משתמשים
-        </div>
       )}
     </div>
   );
