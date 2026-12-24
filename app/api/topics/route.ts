@@ -1,41 +1,17 @@
-import type { NextRequest } from 'next/server';
-import { z } from 'zod';
-import { requireVerified } from '@/lib/auth-utils';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
-import { listTopics } from '@/db/topic-repository';
 import { findOrCreateTopic } from '@/application/topic/find-or-create-topic';
+import { listTopics } from '@/db/topic-repository';
+import { apiSuccess } from '@/lib/api-error';
+import { parseBody, route } from '@/lib/api-handler';
+import { requireAuth } from '@/lib/auth-utils';
+import { searchParam, tagTextSchema } from '@/lib/request-schemas';
 
-const createSchema = z.object({
-  text: z.string().min(1, 'Text is required'),
+// Public: topic names appear in every article anonymous visitors can read.
+export const GET = route(async ({ request }) =>
+  apiSuccess(await listTopics({ search: searchParam(request.nextUrl) })),
+);
+
+export const POST = route(async ({ request }) => {
+  const user = await requireAuth();
+  const { text } = await parseBody(request, tagTextSchema);
+  return apiSuccess(await findOrCreateTopic(user, text), 201);
 });
-
-export async function GET(request: NextRequest) {
-  try {
-    // Public read: topic names appear in every article visible to anonymous
-    // visitors, so listing them anonymously isn't a leak. POST is still gated.
-    const search = request.nextUrl.searchParams.get('search') ?? undefined;
-    const topics = await listTopics({ search });
-    return apiSuccess(topics);
-  } catch {
-    return ApiErrors.internal();
-  }
-}
-
-export async function POST(request: NextRequest) {
-  try {
-    await requireVerified();
-    const body = await request.json();
-    const parsed = createSchema.safeParse(body);
-    if (!parsed.success) {
-      return ApiErrors.validationError('Invalid input', {
-        fields: parsed.error.flatten().fieldErrors,
-      });
-    }
-    const topic = await findOrCreateTopic(parsed.data.text);
-    return apiSuccess(topic, 201);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (msg === 'UNAUTHORIZED' || msg === 'FORBIDDEN') return ApiErrors.unauthorized();
-    return ApiErrors.internal();
-  }
-}

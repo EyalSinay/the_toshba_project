@@ -1,34 +1,34 @@
+import { conflict, notFound } from '@/domain/errors';
 import type { DomainUser } from '@/domain/types';
-import {
-  findVerificationRequestById,
-  deleteVerificationRequest,
-} from '@/db/verification-repository';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { lockUser, lockVerificationRequest } from '@/db/locks';
+import { withTransaction } from '@/db/prisma';
+import { deleteVerificationRequest } from '@/db/verification-repository';
+import { loadVerificationRequest } from './_load-request';
 
 export interface CancelVerificationInput {
   requestId: string;
   actingUser: DomainUser;
 }
 
-export async function cancelVerification(input: CancelVerificationInput): Promise<void> {
-  const request = await findVerificationRequestById(input.requestId);
-  if (!request) {
-    throw new Error('Verification request not found');
-  }
-  if (request.requestingUserId !== input.actingUser.id) {
-    throw new Error('Not authorized to cancel this request');
-  }
-  if (request.status !== 'Pending') {
-    throw new Error('Only pending requests can be cancelled');
-  }
+export async function cancelVerification({
+  requestId,
+  actingUser,
+}: CancelVerificationInput): Promise<void> {
+  await withTransaction(async () => {
+    await lockUser(actingUser.id);
+    await lockVerificationRequest(requestId);
+    const request = await loadVerificationRequest(requestId);
+    if (request.requestingUserId !== actingUser.id) throw notFound('בקשת האימות לא נמצאה');
+    if (request.status !== 'Pending') throw conflict('ניתן לבטל רק בקשה ממתינה');
 
-  await deleteVerificationRequest(input.requestId);
-
-  await createAuditLog({
-    action: 'VERIFICATION_REQUEST_CANCELLED',
-    entityType: 'VerificationRequest',
-    entityId: input.requestId,
-    userId: input.actingUser.id,
-    metadata: { requestedVerifierId: request.requestedVerifierId },
+    await deleteVerificationRequest(requestId);
+    await createAuditLog({
+      action: 'VERIFICATION_REQUEST_CANCELLED',
+      entityType: 'VerificationRequest',
+      entityId: requestId,
+      userId: actingUser.id,
+      metadata: { requestedVerifierId: request.requestedVerifierId },
+    });
   });
 }

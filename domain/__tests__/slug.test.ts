@@ -14,6 +14,10 @@ describe('slug generation', () => {
       expect(slug).toBe(slug.toLowerCase());
     });
 
+    it('falls back to a fixed slug when nothing can be transliterated', () => {
+      expect(generateSlug('!?')).toBe('article');
+    });
+
     it('replaces spaces with hyphens', () => {
       const slug = generateSlug('hello world test');
       expect(slug).toBe('hello-world-test');

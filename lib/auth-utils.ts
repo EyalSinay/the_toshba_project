@@ -1,51 +1,42 @@
+import { cache } from 'react';
+import { forbidden, unauthorized } from '@/domain/errors';
+import { canContribute } from '@/domain/permissions/rules';
+import { assertAllowed, type UserRole } from '@/domain/types';
+import { findSessionUser, type DbUser } from '@/db/user-repository';
 import { auth } from './auth';
-import { findUserById } from '@/db/user-repository';
-import type { UserRole, UserStatus } from '@/domain/types';
 
-export interface SessionUser {
-  id: string;
-  email: string;
-  name: string;
-  status: UserStatus;
-  role: UserRole;
-}
+export type SessionUser = DbUser;
 
-export async function getCurrentUser(): Promise<SessionUser | null> {
+/**
+ * The signed-in user as the database knows them now: role and status come from
+ * the row, never from the token. Memoized per rendered request.
+ */
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const session = await auth();
-  if (!session?.user) return null;
+  if (!session?.user?.id) return null;
 
-  const dbUser = await findUserById(session.user.id);
-  if (!dbUser) return null;
-
-  return {
-    id: dbUser.id,
-    email: dbUser.email,
-    name: dbUser.name,
-    status: dbUser.status as UserStatus,
-    role: dbUser.role as UserRole,
-  };
-}
+  const found = await findSessionUser(session.user.id);
+  if (!found) return null;
+  // Linking a Google account removes the password. A session opened with that
+  // password ends with it.
+  if (session.provider === 'credentials' && !found.hasPassword) return null;
+  return found.user;
+});
 
 export async function requireAuth(): Promise<SessionUser> {
   const user = await getCurrentUser();
-  if (!user) {
-    throw new Error('UNAUTHORIZED');
-  }
+  if (!user) throw unauthorized();
   return user;
 }
 
 export async function requireRole(...roles: UserRole[]): Promise<SessionUser> {
   const user = await requireAuth();
-  if (!roles.includes(user.role)) {
-    throw new Error('FORBIDDEN');
-  }
+  if (!roles.includes(user.role)) throw forbidden();
   return user;
 }
 
 export async function requireVerified(): Promise<SessionUser> {
   const user = await requireAuth();
-  if (user.status !== 'VerifiedUser') {
-    throw new Error('FORBIDDEN');
-  }
+  assertAllowed(canContribute(user.status));
   return user;
 }

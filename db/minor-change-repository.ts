@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
 import type { MinorChangeRequestStatus } from '@/db/generated/prisma/enums';
 
 export interface DbMinorChangeRequest {
@@ -43,7 +43,7 @@ export async function createMinorChangeRequest(data: {
   content?: unknown;
   snapshotData?: unknown;
 }): Promise<DbMinorChangeRequest> {
-  return prisma.minorChangeRequest.create({
+  return db().minorChangeRequest.create({
     data: {
       revisionId: data.revisionId,
       requestingUserId: data.requestingUserId,
@@ -57,7 +57,7 @@ export async function createMinorChangeRequest(data: {
 }
 
 export async function findMinorChangeRequestById(id: string): Promise<DbMinorChangeRequest | null> {
-  return prisma.minorChangeRequest.findUnique({
+  return db().minorChangeRequest.findUnique({
     where: { id },
     select: REQUEST_SELECT,
   });
@@ -66,7 +66,7 @@ export async function findMinorChangeRequestById(id: string): Promise<DbMinorCha
 export async function findApprovedRequestByRevision(
   revisionId: string,
 ): Promise<DbMinorChangeRequest | null> {
-  return prisma.minorChangeRequest.findFirst({
+  return db().minorChangeRequest.findFirst({
     where: { revisionId, status: 'Approved' },
     select: REQUEST_SELECT,
   });
@@ -75,14 +75,14 @@ export async function findApprovedRequestByRevision(
 export async function findPendingRequestByRevision(
   revisionId: string,
 ): Promise<DbMinorChangeRequest | null> {
-  return prisma.minorChangeRequest.findFirst({
+  return db().minorChangeRequest.findFirst({
     where: { revisionId, status: 'Pending' },
     select: REQUEST_SELECT,
   });
 }
 
 export async function listPendingMinorChangeRequests(): Promise<DbMinorChangeRequest[]> {
-  return prisma.minorChangeRequest.findMany({
+  return db().minorChangeRequest.findMany({
     where: { status: 'Pending' },
     select: REQUEST_SELECT,
     orderBy: { createdAt: 'desc' },
@@ -92,7 +92,7 @@ export async function listPendingMinorChangeRequests(): Promise<DbMinorChangeReq
 export async function listMinorChangeRequestsByRevision(
   revisionId: string,
 ): Promise<DbMinorChangeRequest[]> {
-  return prisma.minorChangeRequest.findMany({
+  return db().minorChangeRequest.findMany({
     where: { revisionId },
     select: REQUEST_SELECT,
     orderBy: { createdAt: 'desc' },
@@ -105,7 +105,7 @@ export async function updateMinorChangeRequestStatus(
   reviewedByUserId?: string,
   reviewNote?: string,
 ): Promise<DbMinorChangeRequest> {
-  return prisma.minorChangeRequest.update({
+  return db().minorChangeRequest.update({
     where: { id },
     data: {
       status,
@@ -125,7 +125,7 @@ export async function updateMinorChangeRequestContent(
     message?: string;
   },
 ): Promise<DbMinorChangeRequest> {
-  return prisma.minorChangeRequest.update({
+  return db().minorChangeRequest.update({
     where: { id },
     data: {
       ...(data.title !== undefined ? { title: data.title } : {}),
@@ -138,5 +138,9 @@ export async function updateMinorChangeRequestContent(
 }
 
 export async function deleteMinorChangeRequest(id: string): Promise<void> {
-  await prisma.minorChangeRequest.delete({ where: { id } });
+  await db().minorChangeRequest.delete({ where: { id } });
+}
+
+export async function countPendingMinorChangeRequests(): Promise<number> {
+  return db().minorChangeRequest.count({ where: { status: 'Pending' } });
 }

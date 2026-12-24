@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
 
 export interface DbPrintList {
   id: string;
@@ -20,7 +20,7 @@ export async function createPrintList(data: {
   userId: string;
   settings: unknown;
 }): Promise<DbPrintList> {
-  return prisma.printList.create({
+  return db().printList.create({
     data: {
       userId: data.userId,
       settings: (data.settings ?? {}) as object,
@@ -30,11 +30,11 @@ export async function createPrintList(data: {
 }
 
 export async function findPrintListById(id: string): Promise<DbPrintList | null> {
-  return prisma.printList.findUnique({ where: { id }, select: PRINT_LIST_SELECT });
+  return db().printList.findUnique({ where: { id }, select: PRINT_LIST_SELECT });
 }
 
 export async function listPrintListsByUser(userId: string): Promise<DbPrintList[]> {
-  return prisma.printList.findMany({
+  return db().printList.findMany({
     where: { userId },
     select: PRINT_LIST_SELECT,
     orderBy: { createdAt: 'desc' },
@@ -42,7 +42,7 @@ export async function listPrintListsByUser(userId: string): Promise<DbPrintList[
 }
 
 export async function updatePrintListSettings(id: string, settings: unknown): Promise<DbPrintList> {
-  return prisma.printList.update({
+  return db().printList.update({
     where: { id },
     data: { settings: settings as object },
     select: PRINT_LIST_SELECT,
@@ -50,5 +50,5 @@ export async function updatePrintListSettings(id: string, settings: unknown): Pr
 }
 
 export async function deletePrintList(id: string): Promise<void> {
-  await prisma.printList.delete({ where: { id } });
+  await db().printList.delete({ where: { id } });
 }

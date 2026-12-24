@@ -1,18 +1,6 @@
-import type { UserStatus, UserRole } from '../types';
+import { fail, ok, type Result, type UserRole, type UserStatus } from '../types';
 
 // ─── Status-based permissions ───────────────────────────
-
-export function canCreateRevision(status: UserStatus): boolean {
-  return status === 'VerifiedUser';
-}
-
-export function canAgreeOnRevision(status: UserStatus): boolean {
-  return status === 'VerifiedUser';
-}
-
-export function canWriteResponse(status: UserStatus): boolean {
-  return status === 'VerifiedUser';
-}
 
 // ─── Role-based permissions (hierarchical) ──────────────
 // Hierarchy: Admin > Senior > Moderator > User.
@@ -48,4 +36,9 @@ export function canDirectlyVerifyUsers(role: UserRole): boolean {
 
 export function canRevokeVerification(role: UserRole): boolean {
   return role === 'Admin' || role === 'Senior';
+}
+
+/** Unverified users, including those whose verification was revoked, are read-only. */
+export function canContribute(status: UserStatus): Result {
+  return status === 'VerifiedUser' ? ok() : fail('רק משתמשים מאומתים יכולים לכתוב ולערוך תוכן');
 }

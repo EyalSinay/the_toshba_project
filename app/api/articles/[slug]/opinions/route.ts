@@ -1,25 +1,15 @@
-import type { NextRequest } from 'next/server';
-import { getCurrentUser } from '@/lib/auth-utils';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
+import { notFound } from '@/domain/errors';
 import { findArticleBySlug } from '@/db/article-repository';
 import { listResponsesByArticle } from '@/db/opinion-repository';
+import { apiSuccess } from '@/lib/api-error';
+import { route } from '@/lib/api-handler';
+import { getCurrentUser } from '@/lib/auth-utils';
 import { parsePaginationParams, toPaginated } from '@/lib/pagination';
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
-  try {
-    const { slug } = await params;
-    const { cursor, limit } = parsePaginationParams(new URL(request.url));
-    const [article, currentUser] = await Promise.all([findArticleBySlug(slug), getCurrentUser()]);
-
-    if (!article) return ApiErrors.notFound('Article not found');
-
-    const responses = await listResponsesByArticle(article.id, currentUser?.id ?? null, {
-      cursor,
-      limit,
-    });
-
-    return apiSuccess(toPaginated(responses, limit));
-  } catch {
-    return ApiErrors.internal();
-  }
-}
+export const GET = route<{ slug: string }>(async ({ request, params }) => {
+  const { cursor, limit } = parsePaginationParams(request.nextUrl);
+  const [article, viewer] = await Promise.all([findArticleBySlug(params.slug), getCurrentUser()]);
+  if (!article) throw notFound('המאמר לא נמצא');
+  const responses = await listResponsesByArticle(article.id, viewer?.id ?? null, { cursor, limit });
+  return apiSuccess(toPaginated(responses, limit));
+});

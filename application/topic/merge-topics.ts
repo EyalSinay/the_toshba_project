@@ -1,3 +1,4 @@
+import { forbidden } from '@/domain/errors';
 import type { DomainUser } from '@/domain/types';
 import { canMergeTopicsAndSages } from '@/domain/permissions/rules';
 import { mergeTopicsTransaction, type MergeEntityResult } from '@/db/entity-merge';
@@ -10,7 +11,7 @@ export interface MergeTopicsInput {
 
 export async function mergeTopics(input: MergeTopicsInput): Promise<MergeEntityResult> {
   if (!canMergeTopicsAndSages(input.actingUser.role)) {
-    throw new Error('FORBIDDEN');
+    throw forbidden();
   }
   return mergeTopicsTransaction({
     victimId: input.victimId,

@@ -1,28 +1,16 @@
-import type { NextRequest } from 'next/server';
 import { listUsers } from '@/db/user-repository';
+import { apiSuccess } from '@/lib/api-error';
+import { parseQueryParam, route } from '@/lib/api-handler';
 import { requireAuth } from '@/lib/auth-utils';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
-import type { UserStatus } from '@/db/generated/prisma/enums';
+import { searchParam, userStatusSchema } from '@/lib/request-schemas';
 
-export async function GET(request: NextRequest) {
-  try {
-    await requireAuth();
-    const { searchParams } = request.nextUrl;
-    const search = searchParams.get('search') ?? undefined;
-    const status = (searchParams.get('status') ?? undefined) as UserStatus | undefined;
-    const users = await listUsers({ search, status });
-    return apiSuccess(
-      users.map((u) => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        status: u.status,
-        role: u.role,
-      })),
-    );
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (msg === 'UNAUTHORIZED') return ApiErrors.unauthorized();
-    return ApiErrors.internal();
-  }
-}
+export const GET = route(async ({ request }) => {
+  await requireAuth();
+  const url = request.nextUrl;
+  return apiSuccess(
+    await listUsers({
+      search: searchParam(url),
+      status: parseQueryParam(url, 'status', userStatusSchema),
+    }),
+  );
+});

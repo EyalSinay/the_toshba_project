@@ -1,13 +1,24 @@
-import { listImagesByRevision } from '@/db/image-repository';
-import type { ImageStatus } from '@/db/generated/prisma/enums';
+import { listImageRecords } from '@/db/image-repository';
+import { collectImageUsages } from '@/domain/content/document';
+import type { ImageStatus } from '@/domain/types';
 
 export type ImageStatusMap = Record<string, ImageStatus>;
 
-export async function getImageStatusMap(revisionId: string): Promise<ImageStatusMap> {
-  const images = await listImagesByRevision(revisionId);
-  const map: ImageStatusMap = {};
-  for (const img of images) {
-    map[img.id] = img.status;
+/**
+ * Statuses of the images a document shows. The document names both the image
+ * and its address, so an address that isn't the one recorded for that image
+ * counts as rejected: it would show a file nobody approved.
+ */
+export async function getImageStatusMap(document: unknown): Promise<ImageStatusMap> {
+  const usages = collectImageUsages(document);
+  const records = await listImageRecords([...new Set(usages.map((usage) => usage.imageId))]);
+  const recordById = new Map(records.map((record) => [record.id, record]));
+
+  const statuses: ImageStatusMap = {};
+  for (const { imageId, src } of usages) {
+    const record = recordById.get(imageId);
+    if (record?.url !== src) statuses[imageId] = 'Rejected';
+    else statuses[imageId] ??= record.status;
   }
-  return map;
+  return statuses;
 }

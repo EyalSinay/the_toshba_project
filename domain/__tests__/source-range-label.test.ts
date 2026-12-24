@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSourceRangeLabel } from '../source-range-label';
+import { buildSourceRangeLabel } from '../content/source-range-label';
 
 describe('buildSourceRangeLabel', () => {
   it('returns the start label unchanged when start === end (single source)', () => {

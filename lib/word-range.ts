@@ -14,7 +14,7 @@
  * position inside the span resolves to the whole word.
  */
 
-import type { CitationRange } from '@/ui/extensions/source-citation';
+import type { CitationRange } from '@/domain/content/citation';
 
 export interface WordCoord {
   sourceId: string;

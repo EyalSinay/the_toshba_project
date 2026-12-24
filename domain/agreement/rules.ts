@@ -1,20 +1,15 @@
 import type { DomainRevision, DomainUser, Result } from '../types';
 import { ok, fail } from '../types';
-import { SYSTEM_CONFIG } from '@/lib/config';
 
 export function canAgree(user: DomainUser, revision: DomainRevision): Result {
   if (user.status !== 'VerifiedUser') {
-    return fail('Only verified users can agree on revisions');
+    return fail('רק משתמשים מאומתים יכולים להסכים לגרסה');
   }
   if (revision.status !== 'Pending') {
-    return fail('Can only agree on revisions with Pending status');
+    return fail('ניתן להסכים רק לגרסה שממתינה לאישור', 'CONFLICT');
   }
   if (user.id === revision.createdByUserId) {
-    return fail('Cannot agree with your own revision');
+    return fail('לא ניתן להסכים לגרסה שלך');
   }
   return ok();
-}
-
-export function hasReachedThreshold(agreementCount: number): boolean {
-  return agreementCount >= SYSTEM_CONFIG.AGREEMENT_THRESHOLD;
 }

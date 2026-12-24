@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
 
 export interface DbSource {
   id: string;
@@ -31,14 +31,14 @@ const SOURCE_SELECT = {
 } as const;
 
 export async function listSources(): Promise<DbSource[]> {
-  return prisma.source.findMany({
+  return db().source.findMany({
     select: SOURCE_SELECT,
     orderBy: [{ bookIndex: 'asc' }, { sourceIndex: 'asc' }],
   });
 }
 
 export async function listDistinctBooks(): Promise<string[]> {
-  const rows = await prisma.source.findMany({
+  const rows = await db().source.findMany({
     select: { book: true, bookIndex: true },
     distinct: ['book'],
   });
@@ -46,18 +46,14 @@ export async function listDistinctBooks(): Promise<string[]> {
   return rows.map((r) => r.book);
 }
 
-export async function findSourceById(id: string): Promise<DbSource | null> {
-  return prisma.source.findUnique({ where: { id }, select: SOURCE_SELECT });
-}
-
 export async function findSourcesByIds(ids: string[]): Promise<DbSource[]> {
   if (ids.length === 0) return [];
-  return prisma.source.findMany({
+  return db().source.findMany({
     where: { id: { in: ids } },
     select: SOURCE_SELECT,
   });
 }
 
 export async function createManySources(data: CreateSourceInput[]): Promise<{ count: number }> {
-  return prisma.source.createMany({ data, skipDuplicates: true });
+  return db().source.createMany({ data, skipDuplicates: true });
 }

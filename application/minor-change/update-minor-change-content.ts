@@ -1,12 +1,15 @@
-import type { DomainUser, RevisionStatus } from '@/domain/types';
+import { forbidden } from '@/domain/errors';
 import { canManageMinorChangeRequest } from '@/domain/minor-change/rules';
-import { findRevisionById } from '@/db/revision-repository';
+import { canContribute } from '@/domain/permissions/rules';
+import { assertAllowed, type DomainUser } from '@/domain/types';
+import { createAuditLog } from '@/db/audit-log-repository';
 import {
-  findMinorChangeRequestById,
   updateMinorChangeRequestContent,
   type DbMinorChangeRequest,
 } from '@/db/minor-change-repository';
-import { createAuditLog } from '@/db/audit-log-repository';
+import { withTransaction } from '@/db/prisma';
+import { toDomainRevision } from '@/application/revision/_load-revision';
+import { lockAndLoadPendingRequest } from './_lock-request';
 
 export interface UpdateMinorChangeContentInput {
   user: DomainUser;
@@ -20,43 +23,28 @@ export interface UpdateMinorChangeContentInput {
 export async function updateMinorChangeContent(
   input: UpdateMinorChangeContentInput,
 ): Promise<DbMinorChangeRequest> {
-  const request = await findMinorChangeRequestById(input.requestId);
-  if (!request) throw new Error('Minor change request not found');
+  const { user, requestId } = input;
+  assertAllowed(canContribute(user.status));
 
-  if (request.status !== 'Pending') {
-    throw new Error('MCR_STATUS_CHANGED');
-  }
+  return withTransaction(async () => {
+    const { request, revision } = await lockAndLoadPendingRequest(requestId);
+    if (!canManageMinorChangeRequest(user, toDomainRevision(revision))) {
+      throw forbidden('רק יוצר הגרסה, מנהל מערכת או מנהל בכיר יכולים לערוך את הבקשה');
+    }
 
-  const revision = await findRevisionById(request.revisionId);
-  if (!revision) throw new Error('Revision not found');
-
-  const domainRevision = {
-    id: revision.id,
-    articleId: revision.articleId,
-    status: revision.status as RevisionStatus,
-    createdByUserId: revision.createdByUserId,
-  };
-
-  if (!canManageMinorChangeRequest(input.user, domainRevision)) {
-    throw new Error(
-      'Only the revision creator, admins or senior users can update a minor change request',
-    );
-  }
-
-  const updated = await updateMinorChangeRequestContent(input.requestId, {
-    title: input.title,
-    content: input.content,
-    snapshotData: input.snapshotData,
-    message: input.message,
+    const updated = await updateMinorChangeRequestContent(requestId, {
+      title: input.title,
+      content: input.content,
+      snapshotData: input.snapshotData,
+      message: input.message,
+    });
+    await createAuditLog({
+      action: 'MINOR_CHANGE_UPDATED',
+      entityType: 'MinorChangeRequest',
+      entityId: requestId,
+      userId: user.id,
+      metadata: { revisionId: request.revisionId },
+    });
+    return updated;
   });
-
-  await createAuditLog({
-    action: 'MINOR_CHANGE_UPDATED',
-    entityType: 'MinorChangeRequest',
-    entityId: input.requestId,
-    userId: input.user.id,
-    metadata: { revisionId: request.revisionId },
-  });
-
-  return updated;
 }

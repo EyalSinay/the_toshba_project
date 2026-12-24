@@ -1,4 +1,5 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
+import { escapeLike } from './like';
 import { Prisma } from '@/db/generated/prisma/client';
 
 export interface DbArticleSnapshot {
@@ -57,7 +58,7 @@ export async function createArticle(data: {
   minStartSourceIndex?: number | null;
 }): Promise<DbArticle> {
   const { minBookIndex, minStartSourceIndex, ...rest } = data;
-  return prisma.article.create({
+  return db().article.create({
     data: {
       ...rest,
       ...(minBookIndex !== undefined ? { minBookIndex } : {}),
@@ -68,11 +69,11 @@ export async function createArticle(data: {
 }
 
 export async function findArticleBySlug(slug: string): Promise<DbArticle | null> {
-  return prisma.article.findUnique({ where: { slug }, select: ARTICLE_SELECT });
+  return db().article.findUnique({ where: { slug }, select: ARTICLE_SELECT });
 }
 
 export async function findArticleById(id: string): Promise<DbArticle | null> {
-  return prisma.article.findUnique({ where: { id }, select: ARTICLE_SELECT });
+  return db().article.findUnique({ where: { id }, select: ARTICLE_SELECT });
 }
 
 export async function listArticles(opts: {
@@ -81,18 +82,44 @@ export async function listArticles(opts: {
   search?: string;
 }): Promise<DbArticle[]> {
   const limit = opts.limit ?? 50;
-  return prisma.article.findMany({
+  return db().article.findMany({
     select: ARTICLE_SELECT,
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,
     ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
-    ...(opts.search ? { where: { title: { contains: opts.search, mode: 'insensitive' } } } : {}),
+    ...(opts.search
+      ? { where: { title: { contains: escapeLike(opts.search), mode: 'insensitive' } } }
+      : {}),
   });
 }
 
-export async function slugExists(slug: string): Promise<boolean> {
-  const count = await prisma.article.count({ where: { slug } });
-  return count > 0;
+export async function listSlugsStartingWith(prefix: string): Promise<string[]> {
+  const rows = await db().article.findMany({
+    where: { slug: { startsWith: prefix } },
+    select: { slug: true },
+  });
+  return rows.map((row) => row.slug);
+}
+
+export interface DbPrintableArticle {
+  id: string;
+  title: string;
+  createdAt: Date;
+  updatedAt: Date;
+  currentRevision: { content: unknown; createdByUserId: string } | null;
+}
+
+export async function listPrintableArticles(ids: string[]): Promise<DbPrintableArticle[]> {
+  return db().article.findMany({
+    where: { id: { in: ids } },
+    select: {
+      id: true,
+      title: true,
+      createdAt: true,
+      updatedAt: true,
+      currentRevision: { select: { content: true, createdByUserId: true } },
+    },
+  });
 }
 
 // ─── /articles table view (heavy filter/sort/search) ─────────────────────
@@ -116,6 +143,12 @@ export interface ListArticlesForTableOpts {
   sourceRefs?: Array<{ bookIndex: number; sourceIndex: number }>;
 }
 
+// jsonb_array_length raises on a non-array, which would fail the whole list.
+function entryCount(column: 'topicsSnapshot' | 'sagesSnapshot'): Prisma.Sql {
+  const field = Prisma.raw(`s."${column}"`);
+  return Prisma.sql`CASE WHEN jsonb_typeof(${field}) = 'array' THEN jsonb_array_length(${field}) END`;
+}
+
 function buildOrderBy(sort: ArticleSortColumn, dir: SortDir): Prisma.Sql {
   const dirSql = dir === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
   // NULLS go to the end regardless of direction so a missing value never
@@ -128,9 +161,9 @@ function buildOrderBy(sort: ArticleSortColumn, dir: SortDir): Prisma.Sql {
       // the requested direction; either NULL pushes the row to the end.
       return Prisma.sql`a."minBookIndex" ${dirSql} NULLS LAST, a."minStartSourceIndex" ${dirSql} NULLS LAST, a."id" ASC`;
     case 'topics':
-      return Prisma.sql`jsonb_array_length(s."topicsSnapshot") ${dirSql} NULLS LAST, a."id" ASC`;
+      return Prisma.sql`${entryCount('topicsSnapshot')} ${dirSql} NULLS LAST, a."id" ASC`;
     case 'sages':
-      return Prisma.sql`jsonb_array_length(s."sagesSnapshot") ${dirSql} NULLS LAST, a."id" ASC`;
+      return Prisma.sql`${entryCount('sagesSnapshot')} ${dirSql} NULLS LAST, a."id" ASC`;
     case 'updatedAt':
       return Prisma.sql`a."updatedAt" ${dirSql}, a."id" ASC`;
   }
@@ -155,7 +188,7 @@ export async function listArticlesForTable(
   const conds: Prisma.Sql[] = [];
 
   if (opts.search && opts.search.trim().length > 0) {
-    const pat = `%${opts.search.trim()}%`;
+    const pat = `%${escapeLike(opts.search.trim())}%`;
     conds.push(
       opts.searchInContent
         ? Prisma.sql`(a."title" ILIKE ${pat} OR r."content"::text ILIKE ${pat})`
@@ -206,8 +239,7 @@ export async function listArticlesForTable(
 
   const orderBy = buildOrderBy(sort, dir);
 
-  // 1. Get ordered page of ids.
-  const idRows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+  const idRowsQuery = db().$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT a."id"
     FROM "Article" a
     LEFT JOIN "ArticleSnapshot" s ON a."snapshotId" = s."id"
@@ -217,21 +249,20 @@ export async function listArticlesForTable(
     LIMIT ${limit} OFFSET ${offset}
   `);
 
-  // 2. Total (for the next-cursor heuristic; cheaper than COUNT(*) over the
-  // whole table thanks to GIN indexes on the filtered columns).
-  const totalRows = await prisma.$queryRaw<{ count: bigint }[]>(Prisma.sql`
+  const totalQuery = db().$queryRaw<{ count: bigint }[]>(Prisma.sql`
     SELECT COUNT(*)::bigint AS count
     FROM "Article" a
     LEFT JOIN "ArticleSnapshot" s ON a."snapshotId" = s."id"
     ${contentJoin}
     ${whereClause}
   `);
+  const [idRows, totalRows] = await Promise.all([idRowsQuery, totalQuery]);
   const total = Number(totalRows[0]?.count ?? 0);
 
   if (idRows.length === 0) return { items: [], total };
 
   const ids = idRows.map((r) => r.id);
-  const rows = await prisma.article.findMany({
+  const rows = await db().article.findMany({
     where: { id: { in: ids } },
     select: ARTICLE_SELECT,
   });
@@ -252,7 +283,7 @@ export async function updateArticleCurrentRevision(
   minBookIndex: number | null,
   minStartSourceIndex: number | null,
 ): Promise<DbArticle> {
-  return prisma.article.update({
+  return db().article.update({
     where: { id: articleId },
     data: {
       currentRevisionId: revisionId,

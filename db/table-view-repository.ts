@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
 
 export interface DbTableView {
   id: string;
@@ -24,7 +24,7 @@ export async function listTableViews(
   userSettingsId: string,
   scope: string,
 ): Promise<DbTableView[]> {
-  return prisma.tableView.findMany({
+  return db().tableView.findMany({
     where: { userSettingsId, scope },
     select: TABLE_VIEW_SELECT,
     orderBy: { createdAt: 'asc' },
@@ -32,7 +32,7 @@ export async function listTableViews(
 }
 
 export async function findTableViewById(id: string): Promise<DbTableView | null> {
-  return prisma.tableView.findUnique({ where: { id }, select: TABLE_VIEW_SELECT });
+  return db().tableView.findUnique({ where: { id }, select: TABLE_VIEW_SELECT });
 }
 
 export async function createTableView(data: {
@@ -41,7 +41,7 @@ export async function createTableView(data: {
   scope: string;
   config: unknown;
 }): Promise<DbTableView> {
-  return prisma.tableView.create({
+  return db().tableView.create({
     data: {
       userSettingsId: data.userSettingsId,
       name: data.name,
@@ -56,7 +56,7 @@ export async function updateTableView(
   id: string,
   data: { name?: string; config?: unknown },
 ): Promise<DbTableView> {
-  return prisma.tableView.update({
+  return db().tableView.update({
     where: { id },
     data: {
       ...(data.name !== undefined ? { name: data.name } : {}),
@@ -67,5 +67,5 @@ export async function updateTableView(
 }
 
 export async function deleteTableView(id: string): Promise<void> {
-  await prisma.tableView.delete({ where: { id } });
+  await db().tableView.delete({ where: { id } });
 }

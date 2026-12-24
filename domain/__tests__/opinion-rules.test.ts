@@ -4,9 +4,8 @@ import {
   canDeleteResponse,
   canViewCluster,
   canEditCluster,
-  canManageClusterAccess,
 } from '../opinion/rules';
-import type { DomainCluster, DomainOpinionResponse, ClusterVisibility } from '../types';
+import type { DomainCluster, DomainOpinionResponse } from '../types';
 
 function makeCluster(overrides: Partial<DomainCluster> = {}): DomainCluster {
   return {
@@ -95,17 +94,6 @@ describe('opinion rules', () => {
 
     it('rejects non-owner', () => {
       const result = canEditCluster(makeCluster(), 'other-user');
-      expect(result.success).toBe(false);
-    });
-  });
-
-  describe('canManageClusterAccess', () => {
-    it('allows the cluster owner', () => {
-      expect(canManageClusterAccess(makeCluster(), 'owner-1')).toEqual({ success: true });
-    });
-
-    it('rejects non-owner', () => {
-      const result = canManageClusterAccess(makeCluster(), 'other-user');
       expect(result.success).toBe(false);
     });
   });

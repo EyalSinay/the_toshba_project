@@ -1,12 +1,10 @@
-import type { DomainUser } from '@/domain/types';
-import { canWriteResponse } from '@/domain/permissions/rules';
-import {
-  findDefaultClusterForUser,
-  createCluster,
-  createResponse as dbCreateResponse,
-} from '@/db/opinion-repository';
-import { findArticleById } from '@/db/article-repository';
+import { canContribute } from '@/domain/permissions/rules';
+import { assertAllowed, type DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { lockUser } from '@/db/locks';
+import { createCluster, createResponse, findDefaultClusterForUser } from '@/db/opinion-repository';
+import { withTransaction } from '@/db/prisma';
+import { assertOwnTargetCluster, loadCurrentRevisionId } from './_load';
 
 export interface CreateResponseInput {
   user: DomainUser;
@@ -19,49 +17,43 @@ export interface CreateResponseResult {
   clusterId: string;
 }
 
-export async function createOpinionResponse(
-  input: CreateResponseInput,
-): Promise<CreateResponseResult> {
-  if (!canWriteResponse(input.user.status)) {
-    throw new Error('Only verified users can write responses');
+async function resolveClusterId(userId: string, requestedId?: string): Promise<string> {
+  if (requestedId) {
+    await assertOwnTargetCluster(requestedId, userId);
+    return requestedId;
   }
+  const cluster =
+    (await findDefaultClusterForUser(userId)) ??
+    (await createCluster({ title: 'ברירת מחדל', ownerUserId: userId, visibility: 'Private' }));
+  return cluster.id;
+}
 
-  const article = await findArticleById(input.articleId);
-  if (!article) throw new Error('Article not found');
-  if (!article.currentRevisionId) {
-    // Articles only exist after a revision is approved — defensive guard.
-    throw new Error('Article has no current revision');
-  }
+export async function createOpinionResponse({
+  user,
+  articleId,
+  clusterId: requestedClusterId,
+}: CreateResponseInput): Promise<CreateResponseResult> {
+  assertAllowed(canContribute(user.status));
 
-  let clusterId = input.clusterId;
+  return withTransaction(async () => {
+    // Two first responses at once must not create two default clusters.
+    await lockUser(user.id);
+    const savedAtRevisionId = await loadCurrentRevisionId(articleId);
+    const clusterId = await resolveClusterId(user.id, requestedClusterId);
 
-  if (!clusterId) {
-    // Auto-create default cluster if user has none
-    let defaultCluster = await findDefaultClusterForUser(input.user.id);
-    if (!defaultCluster) {
-      defaultCluster = await createCluster({
-        title: 'ברירת מחדל',
-        ownerUserId: input.user.id,
-        visibility: 'Private',
-      });
-    }
-    clusterId = defaultCluster.id;
-  }
-
-  const response = await dbCreateResponse({
-    clusterId,
-    articleId: input.articleId,
-    savedAtRevisionId: article.currentRevisionId,
-    userId: input.user.id,
+    const response = await createResponse({
+      clusterId,
+      articleId,
+      savedAtRevisionId,
+      userId: user.id,
+    });
+    await createAuditLog({
+      action: 'OPINION_RESPONSE_CREATED',
+      entityType: 'OpinionResponse',
+      entityId: response.id,
+      userId: user.id,
+      metadata: { clusterId, articleId },
+    });
+    return { responseId: response.id, clusterId };
   });
-
-  await createAuditLog({
-    action: 'OPINION_RESPONSE_CREATED',
-    entityType: 'OpinionResponse',
-    entityId: response.id,
-    userId: input.user.id,
-    metadata: { clusterId, articleId: input.articleId },
-  });
-
-  return { responseId: response.id, clusterId };
 }

@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
 
 export interface DbAgreement {
   id: string;
@@ -17,18 +17,18 @@ const SELECT_FIELDS = {
 } as const;
 
 export async function createAgreement(revisionId: string, userId: string): Promise<DbAgreement> {
-  return prisma.agreement.create({
+  return db().agreement.create({
     data: { revisionId, userId },
     select: SELECT_FIELDS,
   });
 }
 
 export async function countAgreementsByRevision(revisionId: string): Promise<number> {
-  return prisma.agreement.count({ where: { revisionId } });
+  return db().agreement.count({ where: { revisionId } });
 }
 
 export async function hasUserAgreed(revisionId: string, userId: string): Promise<boolean> {
-  const agreement = await prisma.agreement.findUnique({
+  const agreement = await db().agreement.findUnique({
     where: { revisionId_userId: { revisionId, userId } },
     select: { id: true },
   });
@@ -36,12 +36,12 @@ export async function hasUserAgreed(revisionId: string, userId: string): Promise
 }
 
 export async function deleteAgreementsByRevision(revisionId: string): Promise<number> {
-  const result = await prisma.agreement.deleteMany({ where: { revisionId } });
+  const result = await db().agreement.deleteMany({ where: { revisionId } });
   return result.count;
 }
 
 export async function listAgreementsByRevision(revisionId: string): Promise<DbAgreement[]> {
-  return prisma.agreement.findMany({
+  return db().agreement.findMany({
     where: { revisionId },
     select: SELECT_FIELDS,
     orderBy: { createdAt: 'asc' },

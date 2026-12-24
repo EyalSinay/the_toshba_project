@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
 
 export async function createAuditLog(data: {
   action: string;
@@ -7,7 +7,7 @@ export async function createAuditLog(data: {
   userId: string;
   metadata?: Record<string, unknown>;
 }): Promise<void> {
-  await prisma.auditLog.create({
+  await db().auditLog.create({
     data: {
       action: data.action,
       entityType: data.entityType,

@@ -1,12 +1,14 @@
-import type { DomainUser, ClusterVisibility } from '@/domain/types';
-import { canEditCluster } from '@/domain/opinion/rules';
+import { conflict, invalid } from '@/domain/errors';
+import type { DomainUser } from '@/domain/types';
+import { createAuditLog } from '@/db/audit-log-repository';
+import { lockUser } from '@/db/locks';
 import {
-  findClusterById,
-  deleteCluster as dbDelete,
   countClustersByUser,
+  deleteCluster,
   reassignResponsesBetweenClusters,
 } from '@/db/opinion-repository';
-import { createAuditLog } from '@/db/audit-log-repository';
+import { withTransaction } from '@/db/prisma';
+import { assertOwnTargetCluster, loadOwnCluster } from './_load';
 
 export interface DeleteClusterInput {
   user: DomainUser;
@@ -14,54 +16,35 @@ export interface DeleteClusterInput {
   targetClusterId?: string;
 }
 
-export async function deleteOpinionCluster(input: DeleteClusterInput): Promise<void> {
-  const cluster = await findClusterById(input.clusterId);
-  if (!cluster) throw new Error('Cluster not found');
-
-  const guard = canEditCluster(
-    {
-      id: cluster.id,
-      ownerUserId: cluster.ownerUserId,
-      visibility: cluster.visibility as ClusterVisibility,
-    },
-    input.user.id,
-  );
-  if (!guard.success) throw new Error(guard.error);
-
-  const ownerClusterCount = await countClustersByUser(cluster.ownerUserId);
-  if (ownerClusterCount <= 1) {
-    throw new Error('Cannot delete the only cluster — create another cluster first');
-  }
-
-  const responseCount = cluster._count.responses;
-  let movedCount = 0;
-
-  if (responseCount > 0) {
-    if (!input.targetClusterId) {
-      throw new Error('Target cluster required to move existing responses');
-    }
-    if (input.targetClusterId === input.clusterId) {
-      throw new Error('Target cluster must differ from the cluster being deleted');
+export async function deleteOpinionCluster({
+  user,
+  clusterId,
+  targetClusterId,
+}: DeleteClusterInput): Promise<void> {
+  await withTransaction(async () => {
+    // Serializes everything that adds or removes this user's clusters and
+    // responses, so nothing lands in the cluster while it is being emptied.
+    await lockUser(user.id);
+    const cluster = await loadOwnCluster(clusterId, user.id);
+    if ((await countClustersByUser(user.id)) <= 1) {
+      throw conflict('לא ניתן למחוק את המקבץ היחיד שלך. יש ליצור קודם מקבץ אחר');
     }
 
-    const target = await findClusterById(input.targetClusterId);
-    if (!target) throw new Error('Target cluster not found');
-    if (target.ownerUserId !== input.user.id) {
-      throw new Error('Only your own clusters can receive moved responses');
+    let movedResponses = 0;
+    if (cluster._count.responses > 0) {
+      if (!targetClusterId) throw invalid('יש לבחור מקבץ שאליו יועברו התגובות');
+      if (targetClusterId === clusterId) throw invalid('יש לבחור מקבץ אחר מזה שנמחק');
+      await assertOwnTargetCluster(targetClusterId, user.id);
+      movedResponses = await reassignResponsesBetweenClusters(clusterId, targetClusterId);
     }
 
-    movedCount = await reassignResponsesBetweenClusters(input.clusterId, input.targetClusterId);
-  }
-
-  await dbDelete(input.clusterId);
-
-  await createAuditLog({
-    action: 'OPINION_CLUSTER_DELETED',
-    entityType: 'OpinionCluster',
-    entityId: input.clusterId,
-    userId: input.user.id,
-    ...(movedCount > 0
-      ? { metadata: { movedResponses: movedCount, targetClusterId: input.targetClusterId } }
-      : {}),
+    await deleteCluster(clusterId);
+    await createAuditLog({
+      action: 'OPINION_CLUSTER_DELETED',
+      entityType: 'OpinionCluster',
+      entityId: clusterId,
+      userId: user.id,
+      ...(movedResponses > 0 ? { metadata: { movedResponses, targetClusterId } } : {}),
+    });
   });
 }

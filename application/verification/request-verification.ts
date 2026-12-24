@@ -1,12 +1,15 @@
-import type { DomainUser } from '@/domain/types';
+import { badRequest, conflict } from '@/domain/errors';
+import { assertAllowed, type DomainUser } from '@/domain/types';
 import { canRequestVerification } from '@/domain/verification/rules';
+import { createAuditLog } from '@/db/audit-log-repository';
+import { lockUser } from '@/db/locks';
+import { createNotification } from '@/db/notification-repository';
+import { withTransaction } from '@/db/prisma';
 import { findUserById } from '@/db/user-repository';
 import {
   createVerificationRequest,
   findPendingRequestByRequester,
 } from '@/db/verification-repository';
-import { createAuditLog } from '@/db/audit-log-repository';
-import { createNotification } from '@/db/notification-repository';
 
 export interface RequestVerificationInput {
   requestingUser: DomainUser;
@@ -18,50 +21,43 @@ export interface RequestVerificationResult {
   requestId: string;
 }
 
-export async function requestVerification(
-  input: RequestVerificationInput,
-): Promise<RequestVerificationResult> {
-  const guard = canRequestVerification(input.requestingUser);
-  if (!guard.success) {
-    throw new Error(guard.error);
-  }
+export async function requestVerification({
+  requestingUser,
+  requestedVerifierId,
+  message,
+}: RequestVerificationInput): Promise<RequestVerificationResult> {
+  assertAllowed(canRequestVerification(requestingUser));
+  if (requestedVerifierId === requestingUser.id) throw badRequest('לא ניתן לבקש אימות מעצמך');
 
-  const verifier = await findUserById(input.requestedVerifierId);
-  if (!verifier) {
-    throw new Error('Verifier not found');
-  }
-  if (verifier.status !== 'VerifiedUser') {
-    throw new Error('Verifier must be a verified user');
-  }
-  if (verifier.id === input.requestingUser.id) {
-    throw new Error('Cannot request verification from yourself');
-  }
+  return withTransaction(async () => {
+    // One pending request per user, also when two are sent at once.
+    await lockUser(requestingUser.id);
+    const verifier = await findUserById(requestedVerifierId);
+    if (verifier?.status !== 'VerifiedUser') {
+      throw badRequest('יש לבחור מאמת שהוא משתמש מאומת');
+    }
+    if (await findPendingRequestByRequester(requestingUser.id)) {
+      throw conflict('כבר יש לך בקשת אימות ממתינה');
+    }
 
-  const existing = await findPendingRequestByRequester(input.requestingUser.id);
-  if (existing) {
-    throw new Error('You already have a pending verification request');
-  }
-
-  const request = await createVerificationRequest({
-    requestingUserId: input.requestingUser.id,
-    requestedVerifierId: input.requestedVerifierId,
-    message: input.message,
+    const request = await createVerificationRequest({
+      requestingUserId: requestingUser.id,
+      requestedVerifierId,
+      message,
+    });
+    await createNotification({
+      userId: requestedVerifierId,
+      type: 'VERIFICATION_REQUEST',
+      entityType: 'VerificationRequest',
+      entityId: request.id,
+      message: 'קיבלת בקשת אימות חדשה',
+    });
+    await createAuditLog({
+      action: 'VERIFICATION_REQUEST_CREATED',
+      entityType: 'VerificationRequest',
+      entityId: request.id,
+      userId: requestingUser.id,
+    });
+    return { requestId: request.id };
   });
-
-  await createNotification({
-    userId: input.requestedVerifierId,
-    type: 'VERIFICATION_REQUEST',
-    entityType: 'VerificationRequest',
-    entityId: request.id,
-    message: 'קיבלת בקשת אימות חדשה',
-  });
-
-  await createAuditLog({
-    action: 'VERIFICATION_REQUEST_CREATED',
-    entityType: 'VerificationRequest',
-    entityId: request.id,
-    userId: input.requestingUser.id,
-  });
-
-  return { requestId: request.id };
 }

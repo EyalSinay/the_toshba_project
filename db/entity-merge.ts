@@ -1,7 +1,5 @@
-import { prisma } from './prisma';
-import type { Prisma } from '@/db/generated/prisma/client';
-
-type Tx = Prisma.TransactionClient;
+import { badRequest, notFound } from '@/domain/errors';
+import { db, withTransaction } from './prisma';
 
 interface SnapshotEntry {
   id: string;
@@ -21,8 +19,8 @@ interface MergeKindConfig {
   idAttr: 'topicId' | 'sageId';
   /** Attr key holding the display text on the mark node. */
   textAttr: 'topicText' | 'sageText';
-  loadById: (tx: Tx, id: string) => Promise<{ id: string; text: string } | null>;
-  deleteById: (tx: Tx, id: string) => Promise<unknown>;
+  loadById: (id: string) => Promise<{ id: string; text: string } | null>;
+  deleteById: (id: string) => Promise<unknown>;
 }
 
 const TOPIC_KIND: MergeKindConfig = {
@@ -32,8 +30,8 @@ const TOPIC_KIND: MergeKindConfig = {
   markType: 'topicMark',
   idAttr: 'topicId',
   textAttr: 'topicText',
-  loadById: (tx, id) => tx.topic.findUnique({ where: { id }, select: { id: true, text: true } }),
-  deleteById: (tx, id) => tx.topic.delete({ where: { id } }),
+  loadById: (id) => db().topic.findUnique({ where: { id }, select: { id: true, text: true } }),
+  deleteById: (id) => db().topic.delete({ where: { id } }),
 };
 
 const SAGE_KIND: MergeKindConfig = {
@@ -43,8 +41,8 @@ const SAGE_KIND: MergeKindConfig = {
   markType: 'sageMark',
   idAttr: 'sageId',
   textAttr: 'sageText',
-  loadById: (tx, id) => tx.sage.findUnique({ where: { id }, select: { id: true, text: true } }),
-  deleteById: (tx, id) => tx.sage.delete({ where: { id } }),
+  loadById: (id) => db().sage.findUnique({ where: { id }, select: { id: true, text: true } }),
+  deleteById: (id) => db().sage.delete({ where: { id } }),
 };
 
 export interface MergeEntityInput {
@@ -60,20 +58,6 @@ export interface MergeEntityResult {
   winnerText: string;
   affectedSnapshots: number;
   affectedRevisions: number;
-}
-
-export class EntityMergeNotFoundError extends Error {
-  readonly code = 'ENTITY_NOT_FOUND' as const;
-  constructor(message: string) {
-    super(message);
-  }
-}
-
-export class EntityMergeSameIdError extends Error {
-  readonly code = 'SAME_ID' as const;
-  constructor() {
-    super('Cannot merge an entity into itself');
-  }
 }
 
 function remapSnapshotArray(
@@ -162,21 +146,24 @@ async function mergeEntity(
   input: MergeEntityInput,
 ): Promise<MergeEntityResult> {
   if (input.victimId === input.winnerId) {
-    throw new EntityMergeSameIdError();
+    throw badRequest('לא ניתן למזג פריט עם עצמו');
   }
 
-  return prisma.$transaction(async (tx) => {
-    const [winner, victim] = await Promise.all([
-      cfg.loadById(tx, input.winnerId),
-      cfg.loadById(tx, input.victimId),
-    ]);
-    if (!winner) throw new EntityMergeNotFoundError(`Winner ${cfg.entityType} not found`);
-    if (!victim) throw new EntityMergeNotFoundError(`Victim ${cfg.entityType} not found`);
+  return withTransaction(async () => {
+    // Texts are read, rewritten and written back. An author's save in between
+    // would be lost, so writers wait. Readers don't.
+    await db().$executeRaw`
+      LOCK TABLE "ArticleRevision", "ArticleSnapshot", "MinorChangeRequest", "OpinionResponse"
+      IN SHARE ROW EXCLUSIVE MODE`;
+    const winner = await cfg.loadById(input.winnerId);
+    if (!winner) throw notFound('פריט היעד למיזוג לא נמצא');
+    const victim = await cfg.loadById(input.victimId);
+    if (!victim) throw notFound('הפריט למיזוג לא נמצא');
 
     // NOTE: in-memory scan over all snapshots/revisions inside the transaction.
     // Acceptable while content volume is small. Future optimization: filter by
     // JSONB containment (`@>`) via raw SQL once snapshot count grows.
-    const snapshots = await tx.articleSnapshot.findMany({
+    const snapshots = await db().articleSnapshot.findMany({
       select: { id: true, [cfg.snapshotField]: true },
     });
 
@@ -185,14 +172,14 @@ async function mergeEntity(
       const arr = (snap as Record<string, unknown>)[cfg.snapshotField];
       const { changed, value } = remapSnapshotArray(arr, input.victimId, winner);
       if (!changed) continue;
-      await tx.articleSnapshot.update({
+      await db().articleSnapshot.update({
         where: { id: snap.id },
         data: { [cfg.snapshotField]: value },
       });
       affectedSnapshots += 1;
     }
 
-    const revisions = await tx.articleRevision.findMany({
+    const revisions = await db().articleRevision.findMany({
       select: { id: true, content: true },
     });
 
@@ -200,16 +187,48 @@ async function mergeEntity(
     for (const rev of revisions) {
       const { changed, value } = rewriteContentMarks(rev.content, cfg, input.victimId, winner);
       if (!changed) continue;
-      await tx.articleRevision.update({
+      await db().articleRevision.update({
         where: { id: rev.id },
         data: { content: value as object },
       });
       affectedRevisions += 1;
     }
 
-    await cfg.deleteById(tx, input.victimId);
+    // A pending minor change is copied into its revision on approval, so it
+    // must not bring the deleted entity back.
+    const requests = await db().minorChangeRequest.findMany({
+      where: { status: 'Pending' },
+      select: { id: true, content: true, snapshotData: true },
+    });
+    for (const request of requests) {
+      const content = rewriteContentMarks(request.content, cfg, input.victimId, winner);
+      const snapshotData = request.snapshotData as Record<string, unknown> | null;
+      const entries = remapSnapshotArray(snapshotData?.[cfg.snapshotField], input.victimId, winner);
+      if (!content.changed && !entries.changed) continue;
+      await db().minorChangeRequest.update({
+        where: { id: request.id },
+        data: {
+          ...(content.changed ? { content: content.value as object } : {}),
+          ...(entries.changed
+            ? { snapshotData: { ...snapshotData, [cfg.snapshotField]: entries.value } as object }
+            : {}),
+        },
+      });
+    }
 
-    await tx.auditLog.create({
+    const opinions = await db().opinionResponse.findMany({ select: { id: true, content: true } });
+    for (const opinion of opinions) {
+      const { changed, value } = rewriteContentMarks(opinion.content, cfg, input.victimId, winner);
+      if (!changed) continue;
+      await db().opinionResponse.update({
+        where: { id: opinion.id },
+        data: { content: value as object },
+      });
+    }
+
+    await cfg.deleteById(input.victimId);
+
+    await db().auditLog.create({
       data: {
         action: cfg.auditAction,
         entityType: cfg.entityType,

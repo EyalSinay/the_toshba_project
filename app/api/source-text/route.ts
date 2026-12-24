@@ -1,30 +1,16 @@
-import { NextRequest } from 'next/server';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
+import { badRequest, notFound } from '@/domain/errors';
+import { apiError, apiSuccess } from '@/lib/api-error';
+import { route } from '@/lib/api-handler';
+import { fetchSourceText } from '@/lib/sefaria';
+import { isKnownSourcePath } from '@/lib/sources-cache';
 
-export async function GET(request: NextRequest) {
+/** Proxies the text of a listed source, and nothing else, from Sefaria. */
+export const GET = route(async ({ request }) => {
   const path = request.nextUrl.searchParams.get('path');
-  if (!path) {
-    return ApiErrors.badRequest('Missing "path" query parameter');
-  }
+  if (!path) throw badRequest('חסר הפרמטר path');
+  if (!(await isKnownSourcePath(path))) throw notFound('המקור לא נמצא');
 
-  try {
-    const res = await fetch(
-      `https://www.sefaria.org/api/texts/${encodeURIComponent(path)}?lang=he&context=0`,
-    );
-
-    if (!res.ok) {
-      return ApiErrors.badRequest(`Sefaria returned status ${res.status}`);
-    }
-
-    const data = await res.json();
-    const heArr = data?.he;
-    const heText = Array.isArray(heArr) ? heArr.join(' ') : (heArr ?? '');
-    const cleaned = String(heText)
-      .replace(/<[^>]+>/g, '')
-      .trim();
-
-    return apiSuccess({ text: cleaned });
-  } catch {
-    return ApiErrors.internal('Failed to fetch from Sefaria');
-  }
-}
+  const text = await fetchSourceText(path);
+  if (text === null) return apiError('UPSTREAM_ERROR', 'טקסט המקור אינו זמין כרגע', 502);
+  return apiSuccess({ text });
+});

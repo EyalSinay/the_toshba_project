@@ -7,10 +7,10 @@ export function canManageMinorChangeRequest(user: DomainUser, revision: DomainRe
 
 export function canRequestMinorChange(user: DomainUser, revision: DomainRevision): Result {
   if (!canManageMinorChangeRequest(user, revision)) {
-    return fail('Only the revision creator, admins or senior users can request a minor change');
+    return fail('רק יוצר הגרסה, מנהל מערכת או מנהל בכיר יכולים לבקש שינוי מינורי');
   }
   if (revision.status !== 'Pending') {
-    return fail('Minor changes can only be requested for Pending revisions');
+    return fail('ניתן לבקש שינוי מינורי רק בגרסה שממתינה לאישור', 'CONFLICT');
   }
   return ok();
 }
@@ -25,7 +25,7 @@ export function validateMinorChangeTransition(
 ): Result {
   const allowed = VALID_TRANSITIONS[current];
   if (!allowed || !allowed.includes(target)) {
-    return fail(`Cannot transition minor change request from '${current}' to '${target}'`);
+    return fail('הבקשה לשינוי מינורי כבר טופלה', 'CONFLICT');
   }
   return ok();
 }

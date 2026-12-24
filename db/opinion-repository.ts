@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
 
 // ─── Types ──────────────────────────────────────────────
 
@@ -76,7 +76,7 @@ export async function createCluster(data: {
   introduction?: string;
   visibility?: string;
 }): Promise<DbOpinionCluster> {
-  return prisma.opinionCluster.create({
+  return db().opinionCluster.create({
     data: {
       title: data.title,
       ownerUserId: data.ownerUserId,
@@ -88,11 +88,11 @@ export async function createCluster(data: {
 }
 
 export async function findClusterById(id: string): Promise<DbOpinionCluster | null> {
-  return prisma.opinionCluster.findUnique({ where: { id }, select: CLUSTER_SELECT });
+  return db().opinionCluster.findUnique({ where: { id }, select: CLUSTER_SELECT });
 }
 
 export async function findDefaultClusterForUser(userId: string): Promise<DbOpinionCluster | null> {
-  return prisma.opinionCluster.findFirst({
+  return db().opinionCluster.findFirst({
     where: { ownerUserId: userId },
     orderBy: { createdAt: 'asc' },
     select: CLUSTER_SELECT,
@@ -100,7 +100,7 @@ export async function findDefaultClusterForUser(userId: string): Promise<DbOpini
 }
 
 export async function listClustersByUser(userId: string): Promise<DbOpinionCluster[]> {
-  return prisma.opinionCluster.findMany({
+  return db().opinionCluster.findMany({
     where: { ownerUserId: userId },
     orderBy: { createdAt: 'desc' },
     select: CLUSTER_SELECT,
@@ -115,7 +115,7 @@ export async function updateCluster(
     visibility?: string;
   },
 ): Promise<DbOpinionCluster> {
-  return prisma.opinionCluster.update({
+  return db().opinionCluster.update({
     where: { id },
     data: {
       ...(data.title !== undefined ? { title: data.title } : {}),
@@ -129,7 +129,7 @@ export async function updateCluster(
 }
 
 export async function deleteCluster(id: string): Promise<void> {
-  await prisma.opinionCluster.delete({ where: { id } });
+  await db().opinionCluster.delete({ where: { id } });
 }
 
 // ─── Access Operations ──────────────────────────────────
@@ -138,27 +138,27 @@ export async function addClusterAccess(
   clusterId: string,
   userId: string,
 ): Promise<DbClusterAccess> {
-  return prisma.opinionClusterAccess.create({
+  return db().opinionClusterAccess.create({
     data: { clusterId, userId },
     select: ACCESS_SELECT,
   });
 }
 
 export async function removeClusterAccess(clusterId: string, userId: string): Promise<void> {
-  await prisma.opinionClusterAccess.deleteMany({
+  await db().opinionClusterAccess.deleteMany({
     where: { clusterId, userId },
   });
 }
 
 export async function listClusterAccessUsers(clusterId: string): Promise<DbClusterAccess[]> {
-  return prisma.opinionClusterAccess.findMany({
+  return db().opinionClusterAccess.findMany({
     where: { clusterId },
     select: ACCESS_SELECT,
   });
 }
 
 export async function hasClusterAccess(clusterId: string, userId: string): Promise<boolean> {
-  const access = await prisma.opinionClusterAccess.findFirst({
+  const access = await db().opinionClusterAccess.findFirst({
     where: { clusterId, userId },
     select: { id: true },
   });
@@ -174,7 +174,7 @@ export async function createResponse(data: {
   userId: string;
   content?: unknown;
 }): Promise<DbOpinionResponse> {
-  return prisma.opinionResponse.create({
+  return db().opinionResponse.create({
     data: {
       cluster: { connect: { id: data.clusterId } },
       article: { connect: { id: data.articleId } },
@@ -187,7 +187,7 @@ export async function createResponse(data: {
 }
 
 export async function findResponseById(id: string): Promise<DbOpinionResponse | null> {
-  return prisma.opinionResponse.findUnique({ where: { id }, select: RESPONSE_SELECT });
+  return db().opinionResponse.findUnique({ where: { id }, select: RESPONSE_SELECT });
 }
 
 export async function updateResponseFields(
@@ -199,7 +199,7 @@ export async function updateResponseFields(
     published?: boolean;
   },
 ): Promise<DbOpinionResponse> {
-  return prisma.opinionResponse.update({
+  return db().opinionResponse.update({
     where: { id },
     data: {
       ...(data.content !== undefined ? { content: data.content as object } : {}),
@@ -217,7 +217,7 @@ export async function reassignResponsesBetweenClusters(
   fromClusterId: string,
   toClusterId: string,
 ): Promise<number> {
-  const result = await prisma.opinionResponse.updateMany({
+  const result = await db().opinionResponse.updateMany({
     where: { clusterId: fromClusterId },
     data: { clusterId: toClusterId },
   });
@@ -225,11 +225,11 @@ export async function reassignResponsesBetweenClusters(
 }
 
 export async function countClustersByUser(userId: string): Promise<number> {
-  return prisma.opinionCluster.count({ where: { ownerUserId: userId } });
+  return db().opinionCluster.count({ where: { ownerUserId: userId } });
 }
 
 export async function deleteResponse(id: string): Promise<void> {
-  await prisma.opinionResponse.delete({ where: { id } });
+  await db().opinionResponse.delete({ where: { id } });
 }
 
 export async function listResponsesByArticle(
@@ -260,27 +260,11 @@ export async function listResponsesByArticle(
     ? { OR: [{ published: true }, { userId: viewerUserId }] }
     : { published: true };
 
-  return prisma.opinionResponse.findMany({
+  return db().opinionResponse.findMany({
     where: { articleId, AND: [clusterVisibility, publicationFilter] },
     select: RESPONSE_SELECT,
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,
     ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
-  });
-}
-
-export async function listResponsesByCluster(clusterId: string): Promise<DbOpinionResponse[]> {
-  return prisma.opinionResponse.findMany({
-    where: { clusterId },
-    select: RESPONSE_SELECT,
-    orderBy: { createdAt: 'desc' },
-  });
-}
-
-export async function listResponsesByUser(userId: string): Promise<DbOpinionResponse[]> {
-  return prisma.opinionResponse.findMany({
-    where: { userId },
-    select: RESPONSE_SELECT,
-    orderBy: { createdAt: 'desc' },
   });
 }

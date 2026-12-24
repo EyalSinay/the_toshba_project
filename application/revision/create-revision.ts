@@ -1,12 +1,14 @@
-import type { DomainUser } from '@/domain/types';
-import { canCreateRevision } from '@/domain/permissions/rules';
+import { AppError, invalid, notFound } from '@/domain/errors';
+import { canContribute } from '@/domain/permissions/rules';
+import { assertAllowed, type DomainUser } from '@/domain/types';
+import { findArticleById } from '@/db/article-repository';
+import { lockUser } from '@/db/locks';
+import { withTransaction } from '@/db/prisma';
 import {
   createRevisionWithSnapshot,
   findActiveRevisionByArticleAndUser,
   findRevisionById,
-  type SnapshotInput,
 } from '@/db/revision-repository';
-import { findArticleById } from '@/db/article-repository';
 
 export interface CreateRevisionInput {
   user: DomainUser;
@@ -18,56 +20,43 @@ export interface CreateRevisionResult {
   revisionId: string;
 }
 
-export class ActiveRevisionAlreadyExistsError extends Error {
-  readonly code = 'ACTIVE_REVISION_ALREADY_EXISTS' as const;
-  constructor(public readonly existingRevisionId: string) {
-    super('User already has an active revision for this article');
-  }
-}
-
 export async function createRevision(input: CreateRevisionInput): Promise<CreateRevisionResult> {
-  if (!canCreateRevision(input.user.status)) {
-    throw new Error('Only verified users can create revisions');
+  const { user, articleId } = input;
+  assertAllowed(canContribute(user.status));
+
+  if (!articleId) {
+    if (!input.title) throw invalid('יש להזין כותרת');
+    const revision = await createRevisionWithSnapshot({
+      title: input.title,
+      createdByUserId: user.id,
+    });
+    return { revisionId: revision.id };
   }
 
-  let title = input.title;
-  let content: unknown = undefined;
-  let snapshot: SnapshotInput | undefined = undefined;
-
-  if (input.articleId) {
-    const existing = await findActiveRevisionByArticleAndUser(input.articleId, input.user.id);
+  return withTransaction(async () => {
+    // Two parallel requests must not both pass the one-active-revision check.
+    await lockUser(user.id);
+    const existing = await findActiveRevisionByArticleAndUser(articleId, user.id);
     if (existing) {
-      throw new ActiveRevisionAlreadyExistsError(existing.id);
+      throw new AppError('CONFLICT', 'כבר יש לך הצעה פעילה למאמר הזה', {
+        code: 'ACTIVE_REVISION_ALREADY_EXISTS',
+        details: { existingRevisionId: existing.id },
+      });
     }
 
-    const article = await findArticleById(input.articleId);
-    if (!article) throw new Error('Article not found');
-
-    const currentRevision = article.currentRevisionId
+    const article = await findArticleById(articleId);
+    if (!article) throw notFound('המאמר לא נמצא');
+    const current = article.currentRevisionId
       ? await findRevisionById(article.currentRevisionId)
       : null;
-    if (currentRevision) {
-      title = currentRevision.title;
-      content = currentRevision.content;
-      snapshot = {
-        sourcesSnapshot: currentRevision.snapshot.sourcesSnapshot,
-        topicsSnapshot: currentRevision.snapshot.topicsSnapshot,
-        sagesSnapshot: currentRevision.snapshot.sagesSnapshot,
-        referencesSnapshot: currentRevision.snapshot.referencesSnapshot,
-        contentLength: currentRevision.snapshot.contentLength,
-      };
-    }
-  }
 
-  if (!title) throw new Error('Title is required');
-
-  const revision = await createRevisionWithSnapshot({
-    title,
-    content,
-    createdByUserId: input.user.id,
-    articleId: input.articleId,
-    snapshot,
+    const revision = await createRevisionWithSnapshot({
+      title: current?.title ?? article.title,
+      content: current?.content,
+      createdByUserId: user.id,
+      articleId,
+      snapshot: current?.snapshot,
+    });
+    return { revisionId: revision.id };
   });
-
-  return { revisionId: revision.id };
 }

@@ -1,4 +1,5 @@
-import { prisma } from './prisma';
+import { notFound } from '@/domain/errors';
+import { db, withTransaction } from './prisma';
 import type { DbArticleSnapshot } from './article-repository';
 import type { RevisionStatus } from '@/db/generated/prisma/enums';
 
@@ -49,6 +50,21 @@ export interface SnapshotInput {
   contentLength?: number;
 }
 
+/** Keeps only the snapshot fields the caller supplied, so the rest stay untouched. */
+function toSnapshotData(snapshot: SnapshotInput = {}) {
+  const { sourcesSnapshot, topicsSnapshot, sagesSnapshot, referencesSnapshot, contentLength } =
+    snapshot;
+  return {
+    ...(sourcesSnapshot !== undefined ? { sourcesSnapshot: sourcesSnapshot as object } : {}),
+    ...(topicsSnapshot !== undefined ? { topicsSnapshot: topicsSnapshot as object } : {}),
+    ...(sagesSnapshot !== undefined ? { sagesSnapshot: sagesSnapshot as object } : {}),
+    ...(referencesSnapshot !== undefined
+      ? { referencesSnapshot: referencesSnapshot as object }
+      : {}),
+    ...(contentLength !== undefined ? { contentLength } : {}),
+  };
+}
+
 export async function createRevisionWithSnapshot(data: {
   title: string;
   content?: unknown;
@@ -56,26 +72,9 @@ export async function createRevisionWithSnapshot(data: {
   articleId?: string;
   snapshot?: SnapshotInput;
 }): Promise<DbRevision> {
-  return prisma.$transaction(async (tx) => {
-    const snap = data.snapshot;
-    const snapshot = await tx.articleSnapshot.create({
-      data: {
-        ...(snap?.sourcesSnapshot !== undefined
-          ? { sourcesSnapshot: snap.sourcesSnapshot as object }
-          : {}),
-        ...(snap?.topicsSnapshot !== undefined
-          ? { topicsSnapshot: snap.topicsSnapshot as object }
-          : {}),
-        ...(snap?.sagesSnapshot !== undefined
-          ? { sagesSnapshot: snap.sagesSnapshot as object }
-          : {}),
-        ...(snap?.referencesSnapshot !== undefined
-          ? { referencesSnapshot: snap.referencesSnapshot as object }
-          : {}),
-        ...(snap?.contentLength !== undefined ? { contentLength: snap.contentLength } : {}),
-      },
-    });
-    const revision = await tx.articleRevision.create({
+  return withTransaction(async () => {
+    const snapshot = await db().articleSnapshot.create({ data: toSnapshotData(data.snapshot) });
+    return db().articleRevision.create({
       data: {
         title: data.title,
         content: (data.content ?? {}) as object,
@@ -85,16 +84,15 @@ export async function createRevisionWithSnapshot(data: {
       },
       select: REVISION_SELECT,
     });
-    return revision;
   });
 }
 
 export async function findRevisionById(id: string): Promise<DbRevision | null> {
-  return prisma.articleRevision.findUnique({ where: { id }, select: REVISION_SELECT });
+  return db().articleRevision.findUnique({ where: { id }, select: REVISION_SELECT });
 }
 
 export async function listRevisionsByArticle(articleId: string): Promise<DbRevision[]> {
-  return prisma.articleRevision.findMany({
+  return db().articleRevision.findMany({
     where: { articleId },
     select: REVISION_SELECT,
     orderBy: { createdAt: 'desc' },
@@ -102,7 +100,7 @@ export async function listRevisionsByArticle(articleId: string): Promise<DbRevis
 }
 
 export async function listPendingRevisionsByArticle(articleId: string): Promise<DbRevision[]> {
-  return prisma.articleRevision.findMany({
+  return db().articleRevision.findMany({
     where: { articleId, status: 'Pending' },
     select: REVISION_SELECT,
     orderBy: { createdAt: 'desc' },
@@ -120,7 +118,7 @@ export async function listRevisionsByUser(
   const statusFilter =
     statuses.length === 1 ? { status: statuses[0] } : { status: { in: statuses } };
 
-  return prisma.articleRevision.findMany({
+  return db().articleRevision.findMany({
     where: { createdByUserId: userId, ...statusFilter },
     select: REVISION_SELECT,
     orderBy: { updatedAt: 'desc' },
@@ -134,10 +132,10 @@ export async function listPendingRevisions(
   } = {},
 ): Promise<DbRevision[]> {
   const limit = opts.limit ?? 50;
-  return prisma.articleRevision.findMany({
+  return db().articleRevision.findMany({
     where: { status: 'Pending' },
     select: REVISION_SELECT,
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,
     ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
   });
@@ -147,43 +145,28 @@ export async function updateRevisionContent(
   id: string,
   data: {
     title: string;
-    content: unknown;
+    /** Omit to leave the stored content as it is. */
+    content?: unknown;
     snapshot: SnapshotInput;
   },
 ): Promise<DbRevision> {
-  return prisma.$transaction(async (tx) => {
-    const revision = await tx.articleRevision.findUnique({
+  return withTransaction(async () => {
+    const revision = await db().articleRevision.findUnique({
       where: { id },
       select: { snapshotId: true },
     });
-    if (!revision) throw new Error('Revision not found');
+    if (!revision) throw notFound('הגרסה לא נמצאה');
 
-    await tx.articleSnapshot.update({
+    await db().articleSnapshot.update({
       where: { id: revision.snapshotId },
-      data: {
-        ...(data.snapshot.sourcesSnapshot !== undefined
-          ? { sourcesSnapshot: data.snapshot.sourcesSnapshot as object }
-          : {}),
-        ...(data.snapshot.topicsSnapshot !== undefined
-          ? { topicsSnapshot: data.snapshot.topicsSnapshot as object }
-          : {}),
-        ...(data.snapshot.sagesSnapshot !== undefined
-          ? { sagesSnapshot: data.snapshot.sagesSnapshot as object }
-          : {}),
-        ...(data.snapshot.referencesSnapshot !== undefined
-          ? { referencesSnapshot: data.snapshot.referencesSnapshot as object }
-          : {}),
-        ...(data.snapshot.contentLength !== undefined
-          ? { contentLength: data.snapshot.contentLength }
-          : {}),
-      },
+      data: toSnapshotData(data.snapshot),
     });
 
-    return tx.articleRevision.update({
+    return db().articleRevision.update({
       where: { id },
       data: {
         title: data.title,
-        content: data.content as object,
+        ...(data.content !== undefined ? { content: data.content as object } : {}),
       },
       select: REVISION_SELECT,
     });
@@ -194,7 +177,7 @@ export async function updateRevisionStatus(
   id: string,
   status: RevisionStatus,
 ): Promise<DbRevision> {
-  return prisma.articleRevision.update({
+  return db().articleRevision.update({
     where: { id },
     data: { status },
     select: REVISION_SELECT,
@@ -202,7 +185,7 @@ export async function updateRevisionStatus(
 }
 
 export async function linkRevisionToArticle(id: string, articleId: string): Promise<DbRevision> {
-  return prisma.articleRevision.update({
+  return db().articleRevision.update({
     where: { id },
     data: { articleId },
     select: REVISION_SELECT,
@@ -210,15 +193,19 @@ export async function linkRevisionToArticle(id: string, articleId: string): Prom
 }
 
 export async function deleteRevision(id: string): Promise<void> {
-  // Cascade deletes the snapshot due to onDelete: Cascade on snapshotId relation
-  await prisma.articleRevision.delete({ where: { id } });
+  const { snapshotId } = await db().articleRevision.findUniqueOrThrow({
+    where: { id },
+    select: { snapshotId: true },
+  });
+  // The cascade runs from the snapshot to the revision, not the other way.
+  await db().articleSnapshot.delete({ where: { id: snapshotId } });
 }
 
 export async function findActiveRevisionByArticleAndUser(
   articleId: string,
   userId: string,
 ): Promise<{ id: string; status: RevisionStatus } | null> {
-  return prisma.articleRevision.findFirst({
+  return db().articleRevision.findFirst({
     where: {
       articleId,
       createdByUserId: userId,
@@ -229,7 +216,7 @@ export async function findActiveRevisionByArticleAndUser(
 }
 
 export async function listDraftRevisionsByArticle(articleId: string): Promise<DbRevision[]> {
-  return prisma.articleRevision.findMany({
+  return db().articleRevision.findMany({
     where: { articleId, status: 'Draft' },
     select: REVISION_SELECT,
     orderBy: { createdAt: 'desc' },
@@ -238,14 +225,14 @@ export async function listDraftRevisionsByArticle(articleId: string): Promise<Db
 
 export interface RevisionStatusInfo {
   id: string;
-  status: string;
+  status: RevisionStatus;
   articleId: string | null;
   createdByUserId: string;
   article: { slug: string } | null;
 }
 
 export async function findRevisionStatusById(id: string): Promise<RevisionStatusInfo | null> {
-  return prisma.articleRevision.findUnique({
+  return db().articleRevision.findUnique({
     where: { id },
     select: {
       id: true,
@@ -255,4 +242,18 @@ export async function findRevisionStatusById(id: string): Promise<RevisionStatus
       article: { select: { slug: true } },
     },
   });
+}
+
+export type RevisionLinkInfo = Pick<DbRevision, 'id' | 'title' | 'article'>;
+
+export async function findRevisionLinksByIds(ids: string[]): Promise<RevisionLinkInfo[]> {
+  if (ids.length === 0) return [];
+  return db().articleRevision.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, title: true, article: { select: { id: true, title: true, slug: true } } },
+  });
+}
+
+export async function countPendingRevisions(): Promise<number> {
+  return db().articleRevision.count({ where: { status: 'Pending' } });
 }

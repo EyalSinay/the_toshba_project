@@ -1,4 +1,5 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
+import { escapeLike } from './like';
 
 export interface DbTopic {
   id: string;
@@ -7,23 +8,23 @@ export interface DbTopic {
 
 const TOPIC_SELECT = { id: true, text: true } as const;
 
-export async function findTopicByText(text: string): Promise<DbTopic | null> {
-  return prisma.topic.findUnique({ where: { text }, select: TOPIC_SELECT });
-}
-
-export async function findTopicById(id: string): Promise<DbTopic | null> {
-  return prisma.topic.findUnique({ where: { id }, select: TOPIC_SELECT });
-}
-
 export async function listTopics(opts: { search?: string } = {}): Promise<DbTopic[]> {
-  return prisma.topic.findMany({
-    where: opts.search ? { text: { contains: opts.search, mode: 'insensitive' } } : undefined,
+  return db().topic.findMany({
+    where: opts.search
+      ? { text: { contains: escapeLike(opts.search), mode: 'insensitive' } }
+      : undefined,
     select: TOPIC_SELECT,
     orderBy: { text: 'asc' },
     take: 50,
   });
 }
 
-export async function createTopic(text: string): Promise<DbTopic> {
-  return prisma.topic.create({ data: { text }, select: TOPIC_SELECT });
+/** Atomic, so two users adding the same text at once both get the same row. */
+export async function findOrCreateTopic(text: string): Promise<DbTopic> {
+  return db().topic.upsert({
+    where: { text },
+    update: {},
+    create: { text },
+    select: TOPIC_SELECT,
+  });
 }

@@ -1,33 +1,32 @@
-import type { DomainUser } from '@/domain/types';
-import { canWriteResponse } from '@/domain/permissions/rules';
-import { createCluster as dbCreate, type DbOpinionCluster } from '@/db/opinion-repository';
+import { canContribute } from '@/domain/permissions/rules';
+import { assertAllowed, type ClusterVisibility, type DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { createCluster, type DbOpinionCluster } from '@/db/opinion-repository';
+import { withTransaction } from '@/db/prisma';
 
 export interface CreateClusterInput {
   user: DomainUser;
   title: string;
   introduction?: string;
-  visibility?: string;
+  visibility?: ClusterVisibility;
 }
 
-export async function createOpinionCluster(input: CreateClusterInput): Promise<DbOpinionCluster> {
-  if (!canWriteResponse(input.user.status)) {
-    throw new Error('Only verified users can create clusters');
-  }
+export async function createOpinionCluster({
+  user,
+  title,
+  introduction,
+  visibility,
+}: CreateClusterInput): Promise<DbOpinionCluster> {
+  assertAllowed(canContribute(user.status));
 
-  const cluster = await dbCreate({
-    title: input.title,
-    ownerUserId: input.user.id,
-    introduction: input.introduction,
-    visibility: input.visibility,
+  return withTransaction(async () => {
+    const cluster = await createCluster({ title, ownerUserId: user.id, introduction, visibility });
+    await createAuditLog({
+      action: 'OPINION_CLUSTER_CREATED',
+      entityType: 'OpinionCluster',
+      entityId: cluster.id,
+      userId: user.id,
+    });
+    return cluster;
   });
-
-  await createAuditLog({
-    action: 'OPINION_CLUSTER_CREATED',
-    entityType: 'OpinionCluster',
-    entityId: cluster.id,
-    userId: input.user.id,
-  });
-
-  return cluster;
 }

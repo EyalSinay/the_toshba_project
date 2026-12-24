@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
 import type { VerificationRequestStatus } from '@/db/generated/prisma/enums';
 
 export interface DbVerificationRequest {
@@ -44,7 +44,7 @@ export async function createVerificationRequest(data: {
   requestedVerifierId: string;
   message: string;
 }): Promise<DbVerificationRequest> {
-  return prisma.verificationRequest.create({
+  return db().verificationRequest.create({
     data,
     select: REQUEST_SELECT,
   });
@@ -53,7 +53,7 @@ export async function createVerificationRequest(data: {
 export async function findVerificationRequestById(
   id: string,
 ): Promise<DbVerificationRequest | null> {
-  return prisma.verificationRequest.findUnique({
+  return db().verificationRequest.findUnique({
     where: { id },
     select: REQUEST_SELECT,
   });
@@ -62,7 +62,7 @@ export async function findVerificationRequestById(
 export async function findPendingRequestsByVerifier(
   verifierId: string,
 ): Promise<DbVerificationRequest[]> {
-  return prisma.verificationRequest.findMany({
+  return db().verificationRequest.findMany({
     where: { requestedVerifierId: verifierId, status: 'Pending' },
     select: REQUEST_SELECT,
     orderBy: { createdAt: 'desc' },
@@ -72,41 +72,31 @@ export async function findPendingRequestsByVerifier(
 export async function findRequestsByRequester(
   requestingUserId: string,
 ): Promise<DbVerificationRequest[]> {
-  return prisma.verificationRequest.findMany({
+  return db().verificationRequest.findMany({
     where: { requestingUserId },
     select: REQUEST_SELECT,
     orderBy: { createdAt: 'desc' },
   });
 }
 
-export async function findPendingRequestBetween(
-  requestingUserId: string,
-  requestedVerifierId: string,
-): Promise<DbVerificationRequest | null> {
-  return prisma.verificationRequest.findFirst({
-    where: { requestingUserId, requestedVerifierId, status: 'Pending' },
-    select: REQUEST_SELECT,
-  });
-}
-
 export async function findPendingRequestByRequester(
   requestingUserId: string,
 ): Promise<DbVerificationRequest | null> {
-  return prisma.verificationRequest.findFirst({
+  return db().verificationRequest.findFirst({
     where: { requestingUserId, status: 'Pending' },
     select: REQUEST_SELECT,
   });
 }
 
 export async function deleteVerificationRequest(id: string): Promise<void> {
-  await prisma.verificationRequest.delete({ where: { id } });
+  await db().verificationRequest.delete({ where: { id } });
 }
 
 export async function updateVerificationRequestStatus(
   id: string,
   status: VerificationRequestStatus,
 ): Promise<DbVerificationRequest> {
-  return prisma.verificationRequest.update({
+  return db().verificationRequest.update({
     where: { id },
     data: { status },
     select: REQUEST_SELECT,
@@ -117,7 +107,7 @@ export async function createUserVerification(
   verifiedUserId: string,
   verifiedByUserId: string,
 ): Promise<DbUserVerification> {
-  return prisma.userVerification.create({
+  return db().userVerification.create({
     data: { verifiedUserId, verifiedByUserId },
     select: VERIFICATION_SELECT,
   });
@@ -126,7 +116,7 @@ export async function createUserVerification(
 export async function findVerificationByUserId(
   verifiedUserId: string,
 ): Promise<DbUserVerification | null> {
-  return prisma.userVerification.findFirst({
+  return db().userVerification.findFirst({
     where: { verifiedUserId },
     select: VERIFICATION_SELECT,
     orderBy: { createdAt: 'desc' },

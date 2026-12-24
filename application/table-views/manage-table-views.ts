@@ -1,3 +1,4 @@
+import { notFound } from '@/domain/errors';
 import {
   ensureUserSettings,
   setActiveTableView as repoSetActive,
@@ -66,11 +67,8 @@ export async function createArticlesView(
 
 async function loadOwnView(userId: string, viewId: string): Promise<DbTableView> {
   const view = await findTableViewById(viewId);
-  if (!view) throw new ManageTableViewError('NOT_FOUND', 'Table view not found');
   const settings = await ensureUserSettings(userId);
-  if (view.userSettingsId !== settings.id) {
-    throw new ManageTableViewError('FORBIDDEN', 'Not your table view');
-  }
+  if (!view || view.userSettingsId !== settings.id) throw notFound('התצוגה לא נמצאה');
   return view;
 }
 
@@ -102,14 +100,4 @@ export async function setActiveArticlesView(userId: string, viewId: string | nul
     await loadOwnView(userId, viewId);
   }
   await repoSetActive(userId, viewId);
-}
-
-export class ManageTableViewError extends Error {
-  constructor(
-    public readonly code: 'NOT_FOUND' | 'FORBIDDEN',
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ManageTableViewError';
-  }
 }

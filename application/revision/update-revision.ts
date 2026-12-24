@@ -1,18 +1,19 @@
-import type { DomainUser, RevisionStatus } from '@/domain/types';
+import { canContribute } from '@/domain/permissions/rules';
 import { canEditRevision, getEditPolicy, type EditPolicy } from '@/domain/revision/editing';
-import {
-  findRevisionById,
-  updateRevisionContent,
-  type SnapshotInput,
-} from '@/db/revision-repository';
+import { assertAllowed, type DomainUser } from '@/domain/types';
 import { countAgreementsByRevision, deleteAgreementsByRevision } from '@/db/agreement-repository';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { lockRevision } from '@/db/locks';
+import { withTransaction } from '@/db/prisma';
+import { updateRevisionContent, type SnapshotInput } from '@/db/revision-repository';
+import { assertRevisionVisible, loadRevision, toDomainRevision } from './_load-revision';
 
 export interface UpdateRevisionInput {
   user: DomainUser;
   revisionId: string;
   title: string;
-  content: unknown;
+  /** Omit to change the other fields only. */
+  content?: unknown;
   snapshot: SnapshotInput;
 }
 
@@ -21,43 +22,30 @@ export interface UpdateRevisionResult {
 }
 
 export async function updateRevision(input: UpdateRevisionInput): Promise<UpdateRevisionResult> {
-  const revision = await findRevisionById(input.revisionId);
-  if (!revision) {
-    throw new Error('Revision not found');
-  }
+  const { user, revisionId } = input;
+  assertAllowed(canContribute(user.status));
 
-  const domainRevision = {
-    id: revision.id,
-    articleId: revision.articleId,
-    status: revision.status as RevisionStatus,
-    createdByUserId: revision.createdByUserId,
-  };
+  return withTransaction(async () => {
+    await lockRevision(revisionId);
+    const revision = await loadRevision(revisionId);
+    assertRevisionVisible(revision, user.id);
+    assertAllowed(canEditRevision(toDomainRevision(revision), user.id));
 
-  const editGuard = canEditRevision(domainRevision, input.user.id);
-  if (!editGuard.success) {
-    throw new Error(editGuard.error);
-  }
+    const editPolicy = getEditPolicy(await countAgreementsByRevision(revisionId));
+    await updateRevisionContent(revisionId, {
+      title: input.title,
+      content: input.content,
+      snapshot: input.snapshot,
+    });
+    if (editPolicy.willResetAgreements) await deleteAgreementsByRevision(revisionId);
 
-  const agreementCount = await countAgreementsByRevision(input.revisionId);
-  const editPolicy = getEditPolicy(agreementCount);
-
-  await updateRevisionContent(input.revisionId, {
-    title: input.title,
-    content: input.content,
-    snapshot: input.snapshot,
+    await createAuditLog({
+      action: 'REVISION_EDITED',
+      entityType: 'ArticleRevision',
+      entityId: revisionId,
+      userId: user.id,
+      metadata: { willResetAgreements: editPolicy.willResetAgreements },
+    });
+    return { editPolicy };
   });
-
-  if (editPolicy.willResetAgreements) {
-    await deleteAgreementsByRevision(input.revisionId);
-  }
-
-  await createAuditLog({
-    action: 'REVISION_EDITED',
-    entityType: 'ArticleRevision',
-    entityId: input.revisionId,
-    userId: input.user.id,
-    metadata: { willResetAgreements: editPolicy.willResetAgreements },
-  });
-
-  return { editPolicy };
 }

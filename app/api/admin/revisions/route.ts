@@ -1,19 +1,11 @@
-import type { NextRequest } from 'next/server';
-import { requireRole } from '@/lib/auth-utils';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
 import { listPendingRevisions } from '@/db/revision-repository';
+import { apiSuccess } from '@/lib/api-error';
+import { route } from '@/lib/api-handler';
+import { requireRole } from '@/lib/auth-utils';
 import { parsePaginationParams, toPaginated } from '@/lib/pagination';
 
-export async function GET(request: NextRequest) {
-  try {
-    await requireRole('Admin', 'Senior');
-    const { cursor, limit } = parsePaginationParams(new URL(request.url));
-    const revisions = await listPendingRevisions({ cursor, limit });
-    return apiSuccess(toPaginated(revisions, limit));
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (msg === 'UNAUTHORIZED') return ApiErrors.unauthorized();
-    if (msg === 'FORBIDDEN') return ApiErrors.forbidden();
-    return ApiErrors.internal();
-  }
-}
+export const GET = route(async ({ request }) => {
+  await requireRole('Admin', 'Senior');
+  const { cursor, limit } = parsePaginationParams(request.nextUrl);
+  return apiSuccess(toPaginated(await listPendingRevisions({ cursor, limit }), limit));
+});

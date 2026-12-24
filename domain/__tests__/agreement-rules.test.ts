@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canAgree, hasReachedThreshold } from '../agreement/rules';
+import { canAgree } from '../agreement/rules';
 import type { DomainUser, DomainRevision } from '../types';
 
 function makeUser(overrides: Partial<DomainUser> = {}): DomainUser {
@@ -48,24 +48,6 @@ describe('agreement rules', () => {
         makeRevision({ createdByUserId: 'same-user' }),
       );
       expect(result.success).toBe(false);
-    });
-  });
-
-  describe('hasReachedThreshold', () => {
-    it('returns false when count < 35', () => {
-      expect(hasReachedThreshold(34)).toBe(false);
-    });
-
-    it('returns true when count == 35', () => {
-      expect(hasReachedThreshold(35)).toBe(true);
-    });
-
-    it('returns true when count > 35', () => {
-      expect(hasReachedThreshold(36)).toBe(true);
-    });
-
-    it('returns false for 0', () => {
-      expect(hasReachedThreshold(0)).toBe(false);
     });
   });
 });
