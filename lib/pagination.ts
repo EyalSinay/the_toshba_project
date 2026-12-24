@@ -15,9 +15,15 @@ export function toPaginated<T extends { id: string }>(
   return { items, nextCursor };
 }
 
+export function parseLimit(raw: string | null): number {
+  const limit = Number.parseInt(raw ?? '', 10);
+  if (!Number.isFinite(limit) || limit < 1) return DEFAULT_PAGE_SIZE;
+  return Math.min(limit, MAX_PAGE_SIZE);
+}
+
 export function parsePaginationParams(url: URL): { cursor?: string; limit: number } {
-  const cursor = url.searchParams.get('cursor') ?? undefined;
-  const rawLimit = url.searchParams.get('limit');
-  const limit = rawLimit ? Math.min(parseInt(rawLimit, 10) || DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE) : DEFAULT_PAGE_SIZE;
-  return { cursor, limit };
+  return {
+    cursor: url.searchParams.get('cursor') || undefined,
+    limit: parseLimit(url.searchParams.get('limit')),
+  };
 }

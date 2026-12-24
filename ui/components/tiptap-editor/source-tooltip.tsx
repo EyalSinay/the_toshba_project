@@ -1,95 +1,94 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useSourceText } from '@/ui/hooks/use-source-text';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { rangeIncludesWord, type CitationRange } from '@/domain/content/citation';
+import { useSourceTexts } from '@/ui/hooks/use-source-texts';
+import { sourcesInRange, useSources } from '@/ui/hooks/use-sources';
+import { SourceWords } from './source-words';
 
-interface SourceTooltipProps {
-  path: string;
-  children: React.ReactNode;
+const WIDTH = 384;
+const MARGIN = 8;
+/** Room the text needs above its trigger; with less, it opens below. */
+const HEIGHT = 280;
+/** Time to move the mouse from the trigger into the text. */
+const CLOSE_DELAY_MS = 250;
+
+function placeNextTo(trigger: HTMLElement): React.CSSProperties {
+  const box = trigger.getBoundingClientRect();
+  const width = Math.min(WIDTH, window.innerWidth - 2 * MARGIN);
+  const left = Math.min(Math.max(box.right - width, MARGIN), window.innerWidth - width - MARGIN);
+  return box.top > HEIGHT
+    ? { width, left, bottom: window.innerHeight - box.top + 4 }
+    : { width, left, top: box.bottom + 4 };
 }
 
-const TRUNCATE_LENGTH = 300;
-const FADE_MS = 500;
-const HIDE_DELAY_MS = FADE_MS + 50;
+interface SourceTooltipProps {
+  range: CitationRange;
+  children: ReactNode;
+  /** Lets the keyboard reach it. Off inside a text, where each badge would be a stop. */
+  focusable?: boolean;
+}
 
-export function SourceTooltip({ path, children }: SourceTooltipProps) {
-  const [hovered, setHovered] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { text, loading } = useSourceText(path, visible);
+/** Shows the cited text, with the cited words highlighted, on hover or focus. */
+export function SourceTooltip({ range, children, focusable = false }: SourceTooltipProps) {
+  const id = useId();
+  const triggerRef = useRef<HTMLSpanElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [position, setPosition] = useState<React.CSSProperties | null>(null);
+  const isOpen = position !== null;
 
-  useEffect(
-    () => () => {
-      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
-    },
-    [],
-  );
-
-  function show() {
-    if (hideTimeoutRef.current) {
-      clearTimeout(hideTimeoutRef.current);
-      hideTimeoutRef.current = null;
-    }
-    setVisible(true);
-    setHovered(true);
+  function open() {
+    clearTimeout(closeTimer.current);
+    if (!isOpen && triggerRef.current) setPosition(placeNextTo(triggerRef.current));
   }
 
-  function scheduleHide() {
-    setHovered(false);
-    if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
-    hideTimeoutRef.current = setTimeout(() => {
-      setVisible(false);
-      setExpanded(false);
-      hideTimeoutRef.current = null;
-    }, HIDE_DELAY_MS);
+  function closeSoon() {
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setPosition(null), CLOSE_DELAY_MS);
   }
 
-  const isLong = !!text && text.length > TRUNCATE_LENGTH;
-  const displayedText = text && !expanded && isLong ? `${text.slice(0, TRUNCATE_LENGTH)}…` : text;
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   return (
-    <span className="relative" onMouseEnter={show} onMouseLeave={scheduleHide}>
+    <span
+      ref={triggerRef}
+      onMouseEnter={open}
+      onMouseLeave={closeSoon}
+      onFocus={open}
+      onBlur={closeSoon}
+      onKeyDown={(event) => event.key === 'Escape' && setPosition(null)}
+      tabIndex={focusable ? 0 : undefined}
+      aria-describedby={isOpen ? id : undefined}
+    >
       {children}
-      {visible && (
+      {position && (
         <span
-          className={`absolute bottom-full right-0 z-50 mb-1 rounded-lg border border-gray-200 bg-white p-2 text-xs shadow-lg ${
-            expanded ? 'max-w-md' : 'max-w-xs'
-          }`}
-          style={{
-            opacity: hovered ? 1 : 0,
-            transition: `opacity ${FADE_MS}ms ease-in-out`,
-          }}
-          dir="rtl"
-          onMouseEnter={show}
-          onMouseLeave={scheduleHide}
+          id={id}
+          role="tooltip"
+          style={position}
+          className="card fixed z-40 block max-h-64 overflow-y-auto p-3 font-serif text-base leading-relaxed text-gray-900 shadow-lg"
         >
-          {loading ? (
-            <span className="text-gray-400">טוען...</span>
-          ) : text ? (
-            <>
-              <span
-                className={`block text-gray-800 leading-relaxed ${
-                  expanded ? 'max-h-64 overflow-y-auto' : ''
-                }`}
-              >
-                {displayedText}
-              </span>
-              {isLong && (
-                <button
-                  type="button"
-                  onClick={() => setExpanded((v) => !v)}
-                  className="mt-2 block w-full border-t border-gray-100 pt-1 text-center text-[11px] text-amber-700 hover:text-amber-900"
-                >
-                  {expanded ? 'הצג פחות' : 'הצג את כל המקור'}
-                </button>
-              )}
-            </>
-          ) : (
-            <span className="text-gray-400">לא נמצא מקור</span>
-          )}
+          <CitedText range={range} />
         </span>
       )}
     </span>
   );
+}
+
+/** Loads the catalog and the texts only once the tooltip opens. */
+function CitedText({ range }: { range: CitationRange }) {
+  const { sources, isReady, isError } = useSources();
+  const cited = useMemo(() => sourcesInRange(sources, range), [sources, range]);
+  const texts = useSourceTexts(cited);
+
+  if (isError) return 'המקור לא נטען';
+  if (!isReady) return 'טוען…';
+  if (cited.length === 0) return 'המקור לא נמצא';
+  return texts.map((text) => (
+    <SourceWords
+      key={text.source.id}
+      text={text}
+      isHighlighted={(sourceIndex, wordIndex) => rangeIncludesWord(range, sourceIndex, wordIndex)}
+    />
+  ));
 }

@@ -1,42 +1,51 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
+import { ErrorText } from './error-text';
 
 interface InfiniteScrollTriggerProps {
-  onTrigger: () => void;
+  onTrigger: () => unknown;
   hasMore: boolean;
   isLoading: boolean;
+  /** The last page failed, so the next try waits for the user. */
+  hasFailed: boolean;
 }
 
+/** Asks for the next page when the end of the list comes near. */
 export function InfiniteScrollTrigger({
   onTrigger,
   hasMore,
   isLoading,
+  hasFailed,
 }: InfiniteScrollTriggerProps) {
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const trigger = useEffectEvent(onTrigger);
 
   useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || !hasMore || isLoading) return;
-
+    const sentinel = sentinelRef.current;
+    if (!sentinel || !hasMore || isLoading || hasFailed) return;
     const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          onTrigger();
-        }
+      ([entry]) => {
+        if (entry.isIntersecting) trigger();
       },
       { rootMargin: '200px' },
     );
-
-    observer.observe(el);
+    observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [onTrigger, hasMore, isLoading]);
+  }, [hasMore, isLoading, hasFailed]);
 
   if (!hasMore) return null;
-
   return (
-    <div ref={sentinelRef} className="py-4 text-center">
-      {isLoading && <span className="text-sm text-gray-400">טוען...</span>}
+    <div ref={sentinelRef} className="py-4 text-center text-sm text-gray-600">
+      {isLoading && 'טוען…'}
+      {hasFailed && !isLoading && (
+        <>
+          <ErrorText>ההמשך לא נטען</ErrorText>
+          <button type="button" className="link" onClick={() => onTrigger()}>
+            ניסיון נוסף
+          </button>
+        </>
+      )}
     </div>
   );
 }

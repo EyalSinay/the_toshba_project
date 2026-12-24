@@ -1,63 +1,52 @@
-import { redirect } from 'next/navigation';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getCurrentUser } from '@/lib/auth-utils';
 import { listUsers } from '@/db/user-repository';
+import { requirePageViewer } from '@/lib/page-guards';
+import { EmptyState, Page } from '@/ui/components/page';
 import { StatusBadge } from '@/ui/components/status-badge';
-import { UsersSearch } from './users-search';
+import { parseUserFilters, UserSearchForm } from '@/ui/components/user-search-form';
 
-interface PageProps {
-  searchParams: Promise<{ search?: string; status?: string; role?: string }>;
-}
+export const metadata: Metadata = { title: 'משתמשים' };
 
-export default async function UsersPage({ searchParams }: PageProps) {
-  const viewer = await getCurrentUser();
-  if (!viewer) redirect('/login?callbackUrl=/users');
+const LIMIT = 100;
 
-  const params = await searchParams;
-  const search = params.search?.trim() || undefined;
-  const status =
-    params.status === 'VerifiedUser' || params.status === 'PendingVerification'
-      ? params.status
-      : undefined;
-  const role =
-    params.role === 'Admin' ||
-    params.role === 'Senior' ||
-    params.role === 'Moderator' ||
-    params.role === 'User'
-      ? params.role
-      : undefined;
-
-  const users = await listUsers({ search, status, role, limit: 100 });
+export default async function UsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, unknown>>;
+}) {
+  await requirePageViewer('/users');
+  const filters = parseUserFilters(await searchParams);
+  const users = await listUsers({ ...filters, limit: LIMIT });
 
   return (
-    <main className="px-4 py-8">
-      <h1 className="mb-6 text-2xl font-bold">משתמשים</h1>
-
-      <UsersSearch initialSearch={search ?? ''} initialStatus={status ?? ''} initialRole={role ?? ''} />
-
+    <Page title="משתמשים">
+      <UserSearchForm path="/users" filters={filters} />
       {users.length === 0 ? (
-        <p className="mt-6 text-sm text-gray-500">לא נמצאו משתמשים.</p>
+        <EmptyState>לא נמצאו משתמשים.</EmptyState>
       ) : (
-        <ul className="mt-6 divide-y divide-gray-200 rounded-md border border-gray-200 bg-white">
-          {users.map((u) => (
-            <li key={u.id} className="flex items-center justify-between px-4 py-3">
-              <div>
-                <Link
-                  href={`/users/${u.id}`}
-                  className="text-sm font-medium text-blue-700 hover:underline"
-                >
-                  {u.name}
+        <ul className="card divide-y divide-gray-200">
+          {users.map((user) => (
+            <li key={user.id} className="flex items-center justify-between gap-4 px-4 py-3">
+              <div className="min-w-0">
+                <Link href={`/users/${user.id}`} className="link font-medium">
+                  {user.name}
                 </Link>
-                <p className="text-xs text-gray-500">{u.email}</p>
+                <p className="truncate text-sm text-gray-600">{user.email}</p>
               </div>
               <div className="flex gap-2">
-                <StatusBadge type="userStatus" value={u.status} />
-                {u.role !== 'User' && <StatusBadge type="userRole" value={u.role} />}
+                <StatusBadge type="userStatus" value={user.status} />
+                {user.role !== 'User' && <StatusBadge type="userRole" value={user.role} />}
               </div>
             </li>
           ))}
         </ul>
       )}
-    </main>
+      {users.length === LIMIT && (
+        <p className="mt-3 text-sm text-gray-600">
+          מוצגים {LIMIT} המשתמשים הראשונים. חיפוש יצמצם את הרשימה.
+        </p>
+      )}
+    </Page>
   );
 }

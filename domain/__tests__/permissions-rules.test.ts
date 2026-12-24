@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  canCreateRevision,
-  canAgreeOnRevision,
-  canWriteResponse,
+  canContribute,
   canApproveRevision,
   canRejectRevision,
   canApproveImage,
@@ -12,30 +10,9 @@ import {
 } from '../permissions/rules';
 
 describe('permissions', () => {
-  describe('status-based', () => {
-    it('canCreateRevision: true for VerifiedUser', () => {
-      expect(canCreateRevision('VerifiedUser')).toBe(true);
-    });
-
-    it('canCreateRevision: false for PendingVerification', () => {
-      expect(canCreateRevision('PendingVerification')).toBe(false);
-    });
-
-    it('canAgreeOnRevision: true for VerifiedUser', () => {
-      expect(canAgreeOnRevision('VerifiedUser')).toBe(true);
-    });
-
-    it('canAgreeOnRevision: false for PendingVerification', () => {
-      expect(canAgreeOnRevision('PendingVerification')).toBe(false);
-    });
-
-    it('canWriteResponse: true for VerifiedUser', () => {
-      expect(canWriteResponse('VerifiedUser')).toBe(true);
-    });
-
-    it('canWriteResponse: false for PendingVerification', () => {
-      expect(canWriteResponse('PendingVerification')).toBe(false);
-    });
+  it('lets only verified users contribute', () => {
+    expect(canContribute('VerifiedUser').success).toBe(true);
+    expect(canContribute('PendingVerification').success).toBe(false);
   });
 
   describe('role-based (hierarchy: Admin > Senior > Moderator > User)', () => {

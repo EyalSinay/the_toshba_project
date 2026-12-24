@@ -1,13 +1,11 @@
-import type { DomainUser, MinorChangeRequestStatus } from '@/domain/types';
+import { forbidden } from '@/domain/errors';
 import { canApproveMinorChange } from '@/domain/permissions/rules';
-import { validateMinorChangeTransition } from '@/domain/minor-change/rules';
-import { prisma } from '@/db/prisma';
-import {
-  findMinorChangeRequestById,
-  updateMinorChangeRequestStatus,
-} from '@/db/minor-change-repository';
+import type { DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { updateMinorChangeRequestStatus } from '@/db/minor-change-repository';
 import { createNotification } from '@/db/notification-repository';
+import { withTransaction } from '@/db/prisma';
+import { lockAndLoadPendingRequest } from './_lock-request';
 
 export interface RejectMinorChangeInput {
   actingUser: DomainUser;
@@ -15,44 +13,30 @@ export interface RejectMinorChangeInput {
   note?: string;
 }
 
-export async function rejectMinorChange(input: RejectMinorChangeInput): Promise<void> {
-  if (!canApproveMinorChange(input.actingUser.role)) {
-    throw new Error('Only admins can reject minor change requests');
-  }
+export async function rejectMinorChange({
+  actingUser,
+  requestId,
+  note,
+}: RejectMinorChangeInput): Promise<void> {
+  if (!canApproveMinorChange(actingUser.role)) throw forbidden();
 
-  const request = await findMinorChangeRequestById(input.requestId);
-  if (!request) throw new Error('Minor change request not found');
-
-  const transition = validateMinorChangeTransition(
-    request.status as MinorChangeRequestStatus,
-    'Rejected',
-  );
-  if (!transition.success) throw new Error(transition.error);
-
-  await prisma.$transaction(async () => {
-    await updateMinorChangeRequestStatus(
-      input.requestId,
-      'Rejected',
-      input.actingUser.id,
-      input.note,
-    );
+  await withTransaction(async () => {
+    const { request } = await lockAndLoadPendingRequest(requestId);
+    await updateMinorChangeRequestStatus(requestId, 'Rejected', actingUser.id, note);
 
     await createAuditLog({
       action: 'MINOR_CHANGE_REJECTED',
       entityType: 'MinorChangeRequest',
-      entityId: input.requestId,
-      userId: input.actingUser.id,
-      metadata: { revisionId: request.revisionId, note: input.note },
+      entityId: requestId,
+      userId: actingUser.id,
+      metadata: { revisionId: request.revisionId, note: note || null },
     });
-
     await createNotification({
       userId: request.requestingUserId,
       type: 'MINOR_CHANGE_REJECTED',
-      entityType: 'MinorChangeRequest',
-      entityId: input.requestId,
-      message: input.note
-        ? `בקשת השינוי המינורי נדחתה: ${input.note}`
-        : 'בקשת השינוי המינורי נדחתה',
+      entityType: 'ArticleRevision',
+      entityId: request.revisionId,
+      message: note ? `בקשת השינוי המינורי נדחתה: ${note}` : 'בקשת השינוי המינורי נדחתה',
     });
   });
 }

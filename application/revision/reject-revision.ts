@@ -1,9 +1,12 @@
-import type { DomainUser, RevisionStatus } from '@/domain/types';
 import { canRejectRevision } from '@/domain/revision/approval';
-import { prisma } from '@/db/prisma';
-import { findRevisionById, updateRevisionStatus } from '@/db/revision-repository';
+import { assertAllowed, type DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { lockRevisionAndArticle } from '@/db/locks';
 import { createNotification } from '@/db/notification-repository';
+import { withTransaction } from '@/db/prisma';
+import { updateRevisionStatus } from '@/db/revision-repository';
+import { closePendingMinorChange } from './_close-pending-minor-change';
+import { assertRevisionVisible, loadRevision, toDomainRevision } from './_load-revision';
 
 export interface RejectRevisionInput {
   user: DomainUser;
@@ -11,38 +14,32 @@ export interface RejectRevisionInput {
   note?: string;
 }
 
-export async function rejectRevision(input: RejectRevisionInput): Promise<void> {
-  const revision = await findRevisionById(input.revisionId);
-  if (!revision) throw new Error('Revision not found');
+export async function rejectRevision({
+  user,
+  revisionId,
+  note,
+}: RejectRevisionInput): Promise<void> {
+  await withTransaction(async () => {
+    await lockRevisionAndArticle(revisionId);
+    const revision = await loadRevision(revisionId);
+    assertRevisionVisible(revision, user.id);
+    assertAllowed(canRejectRevision(user, toDomainRevision(revision), note));
 
-  const domainRevision = {
-    id: revision.id,
-    articleId: revision.articleId,
-    status: revision.status as RevisionStatus,
-    createdByUserId: revision.createdByUserId,
-  };
-
-  const guard = canRejectRevision(input.user, domainRevision, input.note);
-  if (!guard.success) throw new Error(guard.error);
-
-  await prisma.$transaction(async () => {
-    await updateRevisionStatus(input.revisionId, 'Rejected');
-
+    await updateRevisionStatus(revisionId, 'Rejected');
+    await closePendingMinorChange(revisionId);
     await createAuditLog({
       action: 'REVISION_REJECTED',
       entityType: 'ArticleRevision',
-      entityId: input.revisionId,
-      userId: input.user.id,
-      metadata: { rejectedByRole: input.user.role, note: input.note ?? null },
+      entityId: revisionId,
+      userId: user.id,
+      metadata: { rejectedByRole: user.role, note: note || null },
     });
-
-    const noteText = input.note ? ` הערה: ${input.note}` : '';
     await createNotification({
       userId: revision.createdByUserId,
       type: 'REVISION_REJECTED',
       entityType: 'ArticleRevision',
-      entityId: input.revisionId,
-      message: `הגרסה שלך נדחתה.${noteText}`,
+      entityId: revisionId,
+      message: note ? `הגרסה שלך נדחתה. הערה: ${note}` : 'הגרסה שלך נדחתה.',
     });
   });
 }

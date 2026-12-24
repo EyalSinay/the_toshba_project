@@ -1,30 +1,32 @@
-import type { DomainUser } from '@/domain/types';
-import {
-  findPrintListById,
-  updatePrintListSettings,
-  type DbPrintList,
-} from '@/db/print-list-repository';
+import { canContribute } from '@/domain/permissions/rules';
+import type { PrintListSettings } from '@/domain/print-list/settings';
+import { assertAllowed, type DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { updatePrintListSettings, type DbPrintList } from '@/db/print-list-repository';
+import { withTransaction } from '@/db/prisma';
+import { loadOwnPrintList } from './_load-own-print-list';
 
 export interface UpdatePrintListInput {
   user: DomainUser;
   printListId: string;
-  settings: unknown;
+  settings: PrintListSettings;
 }
 
-export async function updatePrintList(input: UpdatePrintListInput): Promise<DbPrintList> {
-  const list = await findPrintListById(input.printListId);
-  if (!list) throw new Error('Print list not found');
-  if (list.userId !== input.user.id) throw new Error('Only the owner can edit this list');
-
-  const updated = await updatePrintListSettings(input.printListId, input.settings);
-
-  await createAuditLog({
-    action: 'PRINT_LIST_UPDATED',
-    entityType: 'PrintList',
-    entityId: input.printListId,
-    userId: input.user.id,
+export async function updatePrintList({
+  user,
+  printListId,
+  settings,
+}: UpdatePrintListInput): Promise<DbPrintList> {
+  assertAllowed(canContribute(user.status));
+  return withTransaction(async () => {
+    await loadOwnPrintList(printListId, user.id);
+    const updated = await updatePrintListSettings(printListId, settings);
+    await createAuditLog({
+      action: 'PRINT_LIST_UPDATED',
+      entityType: 'PrintList',
+      entityId: printListId,
+      userId: user.id,
+    });
+    return updated;
   });
-
-  return updated;
 }

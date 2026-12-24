@@ -1,39 +1,25 @@
-import type { NextRequest } from 'next/server';
 import { z } from 'zod';
+import { notFound } from '@/domain/errors';
+import { findNotificationById, markAllAsRead, markAsRead } from '@/db/notification-repository';
+import { apiSuccess } from '@/lib/api-error';
+import { parseBody, route } from '@/lib/api-handler';
 import { requireAuth } from '@/lib/auth-utils';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
-import { markAsRead, markAllAsRead, findNotificationById } from '@/db/notification-repository';
+import { idSchema } from '@/lib/request-schemas';
 
-const readSchema = z.object({
-  notificationId: z.string().optional(),
-});
+/** Marks one notification as read, or all of them when no id is given. */
+export const POST = route(async ({ request }) => {
+  const user = await requireAuth();
+  const { notificationId } = await parseBody(
+    request,
+    z.object({ notificationId: idSchema.optional() }),
+  );
 
-export async function POST(request: NextRequest) {
-  try {
-    const user = await requireAuth();
-    const body = await request.json();
-    const parsed = readSchema.safeParse(body);
-    if (!parsed.success) {
-      return ApiErrors.validationError('Invalid input', {
-        fields: parsed.error.flatten().fieldErrors,
-      });
-    }
-
-    if (parsed.data.notificationId) {
-      // Mark single notification as read (verify ownership)
-      const notification = await findNotificationById(parsed.data.notificationId);
-      if (!notification) return ApiErrors.notFound('Notification not found');
-      if (notification.userId !== user.id) return ApiErrors.forbidden();
-      await markAsRead(parsed.data.notificationId);
-    } else {
-      // Mark all as read
-      await markAllAsRead(user.id);
-    }
-
-    return apiSuccess({ success: true });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (msg === 'UNAUTHORIZED') return ApiErrors.unauthorized();
-    return ApiErrors.internal();
+  if (notificationId) {
+    const notification = await findNotificationById(notificationId);
+    if (notification?.userId !== user.id) throw notFound('ההתראה לא נמצאה');
+    await markAsRead(notificationId);
+  } else {
+    await markAllAsRead(user.id);
   }
-}
+  return apiSuccess({ success: true });
+});

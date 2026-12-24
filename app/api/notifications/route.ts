@@ -1,31 +1,18 @@
-import type { NextRequest } from 'next/server';
+import { countUnreadByUser, listNotificationsByUser } from '@/db/notification-repository';
+import { apiSuccess } from '@/lib/api-error';
+import { route } from '@/lib/api-handler';
 import { requireAuth } from '@/lib/auth-utils';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
-import { listNotificationsByUser, countUnreadByUser } from '@/db/notification-repository';
+import { parsePaginationParams, toPaginated } from '@/lib/pagination';
 
-export async function GET(request: NextRequest) {
-  try {
-    const user = await requireAuth();
-    const url = new URL(request.url);
-    const unreadOnly = url.searchParams.get('unread') === 'true';
+export const GET = route(async ({ request }) => {
+  const user = await requireAuth();
+  const { cursor, limit } = parsePaginationParams(request.nextUrl);
+  const unreadOnly = request.nextUrl.searchParams.get('unread') === 'true';
 
-    const cursor = url.searchParams.get('cursor') ?? undefined;
-    const limit = Math.min(parseInt(url.searchParams.get('limit') ?? '20', 10) || 20, 100);
-
-    const [notifications, unreadCount] = await Promise.all([
-      listNotificationsByUser(user.id, { unreadOnly, cursor, limit }),
-      countUnreadByUser(user.id),
-    ]);
-
-    const hasMore = notifications.length === limit;
-    const nextCursor = hasMore && notifications.length > 0
-      ? notifications[notifications.length - 1].id
-      : null;
-
-    return apiSuccess({ notifications, unreadCount, nextCursor });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (msg === 'UNAUTHORIZED') return ApiErrors.unauthorized();
-    return ApiErrors.internal();
-  }
-}
+  const [rows, unreadCount] = await Promise.all([
+    listNotificationsByUser(user.id, { unreadOnly, cursor, limit }),
+    countUnreadByUser(user.id),
+  ]);
+  const { items: notifications, nextCursor } = toPaginated(rows, limit);
+  return apiSuccess({ notifications, unreadCount, nextCursor });
+});

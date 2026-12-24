@@ -1,32 +1,35 @@
 'use client';
 
 import { useState } from 'react';
+import { ErrorText } from '@/ui/components/error-text';
+import { useAction } from '@/ui/hooks/use-action';
+import { api } from '@/ui/lib/api';
 
 export function ResetCacheButton() {
-  const [resetting, setResetting] = useState(false);
   const [done, setDone] = useState(false);
+  const { pending, error, run } = useAction();
 
   async function handleReset() {
-    setResetting(true);
     setDone(false);
-    try {
-      const res = await fetch('/api/admin/cache/reset-sources', { method: 'POST' });
-      if (res.ok) {
-        setDone(true);
-        setTimeout(() => setDone(false), 3000);
-      }
-    } finally {
-      setResetting(false);
-    }
+    setDone(await run(() => api('/api/admin/cache/reset-sources', { method: 'POST' })));
   }
 
   return (
-    <button
-      onClick={handleReset}
-      disabled={resetting}
-      className="rounded bg-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-300 disabled:opacity-50"
-    >
-      {resetting ? 'מאפס...' : done ? '✓ אופס' : 'אפס מטמון מקורות'}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={handleReset}
+        disabled={pending}
+        className="btn btn-secondary btn-sm"
+      >
+        {pending ? 'מאפס…' : 'אפס מטמון מקורות'}
+      </button>
+      {done && (
+        <span role="status" className="text-sm text-green-800">
+          המטמון אופס
+        </span>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </>
   );
 }

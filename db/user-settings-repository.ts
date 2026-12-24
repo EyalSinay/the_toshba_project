@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
 
 export interface DbUserSettings {
   id: string;
@@ -12,15 +12,8 @@ const USER_SETTINGS_SELECT = {
   activeTableViewId: true,
 } as const;
 
-export async function findUserSettings(userId: string): Promise<DbUserSettings | null> {
-  return prisma.userSettings.findUnique({
-    where: { userId },
-    select: USER_SETTINGS_SELECT,
-  });
-}
-
 export async function ensureUserSettings(userId: string): Promise<DbUserSettings> {
-  return prisma.userSettings.upsert({
+  return db().userSettings.upsert({
     where: { userId },
     update: {},
     create: { userId },
@@ -32,7 +25,7 @@ export async function setActiveTableView(
   userId: string,
   tableViewId: string | null,
 ): Promise<DbUserSettings> {
-  return prisma.userSettings.update({
+  return db().userSettings.update({
     where: { userId },
     data: { activeTableViewId: tableViewId },
     select: USER_SETTINGS_SELECT,

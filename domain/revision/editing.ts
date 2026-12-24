@@ -20,10 +20,10 @@ export function isEditableStatus(status: RevisionStatus): boolean {
 
 export function canEditRevision(revision: DomainRevision, userId: string): Result {
   if (revision.createdByUserId !== userId) {
-    return fail('Only the revision creator can edit it');
+    return fail('רק יוצר הגרסה יכול לערוך אותה');
   }
   if (!isEditableStatus(revision.status)) {
-    return fail(`Cannot edit a revision with status '${revision.status}'`);
+    return fail('לא ניתן לערוך גרסה במצבה הנוכחי', 'CONFLICT');
   }
   return ok();
 }

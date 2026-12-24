@@ -45,3 +45,9 @@ Notifications are created for:
 - role changes (any promotion or demotion)
 - being added to a Shared opinion `Cluster`'s access list (one notification per newly-added user, type `CLUSTER_SHARED`, `entityType: 'OpinionCluster'`). Removing a user from the access list does NOT generate a notification. Existing users in the list when the access list is re-saved are not re-notified.
 - any other relevant user-impacting event
+
+An action, its audit log and its notifications are written in one transaction.
+
+## Where a notification leads
+
+By `entityType`: `ArticleRevision` → the revision, `VerificationRequest` → the request, `User` → the profile. Others have no link. A decision on an image or on a minor change notifies about the **revision**, because the pages of the image and of the request are for reviewers only.

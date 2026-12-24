@@ -1,88 +1,64 @@
-import { redirect } from 'next/navigation';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getCurrentUser } from '@/lib/auth-utils';
-import { listRevisionsByUser, listPendingRevisions } from '@/db/revision-repository';
-import { StatusBadge } from '@/ui/components/status-badge';
-import { EditRevisionButton } from '@/ui/components/edit-revision-button';
+import { listPendingRevisions, listRevisionsByUser } from '@/db/revision-repository';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { requirePageViewer } from '@/lib/page-guards';
+import { revisionPath } from '@/lib/revision-paths';
+import { EditRevisionButton } from '@/ui/components/edit-revision-button';
+import { EmptyState, Page } from '@/ui/components/page';
+import { StatusBadge } from '@/ui/components/status-badge';
+
+export const metadata: Metadata = { title: 'טיוטות והצעות' };
 
 export default async function DraftsPage() {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) redirect('/login?callbackUrl=/drafts');
-
-  const [myRevisions, allPending] = await Promise.all([
-    listRevisionsByUser(currentUser.id, { includePending: false, includeObsolete: true }),
+  const viewer = await requirePageViewer('/drafts');
+  const [own, pending] = await Promise.all([
+    listRevisionsByUser(viewer.id, { includePending: true, includeObsolete: true }),
     listPendingRevisions(),
   ]);
-
-  // Merge: own drafts + all pending (without duplicating own pending)
-  const myIds = new Set(myRevisions.map((r) => r.id));
-  const pendingNotMine = allPending.filter((r) => !myIds.has(r.id));
-  const rows = [...myRevisions, ...pendingNotMine];
-
-  function getEditHref(rev: (typeof rows)[0]) {
-    if (rev.article) {
-      return `/articles/${rev.article.slug}/propose/${rev.id}/edit`;
-    }
-    return `/revisions/${rev.id}/edit`;
-  }
-
-  function getViewHref(rev: (typeof rows)[0]) {
-    if (rev.article) {
-      return `/articles/${rev.article.slug}/propose/${rev.id}`;
-    }
-    return `/revisions/${rev.id}`;
-  }
+  const revisions = [...own, ...pending.filter((r) => r.createdByUserId !== viewer.id)];
+  const canEdit = viewer.status === 'VerifiedUser';
 
   return (
-    <main className="px-4 py-8">
-      <h1 className="mb-6 text-2xl font-bold">טיוטות והצעות</h1>
-
-      {rows.length === 0 ? (
-        <p className="text-gray-500">אין טיוטות או הצעות.</p>
+    <Page title="טיוטות והצעות" subtitle="הטיוטות שלך, וכל ההצעות שממתינות להסכמת הקהילה">
+      {revisions.length === 0 ? (
+        <EmptyState>אין טיוטות או הצעות.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
-          <table className="min-w-full divide-y divide-gray-200 text-sm">
-            <thead className="bg-gray-50">
+        <div className="card overflow-x-auto">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3 text-right font-medium text-gray-600">כותרת</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-600">מאת</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-600">סטטוס</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-600">עדכון</th>
-                <th className="px-4 py-3"></th>
+                <th>כותרת</th>
+                <th>מאת</th>
+                <th>סטטוס</th>
+                <th>עדכון</th>
+                <th>פעולות</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
-              {rows.map((rev) => {
-                const isOwn = rev.createdByUserId === currentUser.id;
+            <tbody>
+              {revisions.map((revision) => {
+                const isOwn = revision.createdByUserId === viewer.id;
                 return (
-                  <tr key={rev.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3">
-                      <Link
-                        href={getViewHref(rev)}
-                        className="font-medium text-blue-600 hover:underline"
-                      >
-                        {rev.title || '(ללא שם)'}
+                  <tr key={revision.id}>
+                    <td>
+                      <Link href={revisionPath(revision)} className="link font-medium">
+                        {revision.title}
                       </Link>
-                      {rev.article && (
-                        <p className="text-xs text-gray-400">מאמר: {rev.article.title}</p>
+                      {revision.article && (
+                        <p className="text-xs text-gray-600">הצעה למאמר {revision.article.title}</p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-gray-600">
-                      {isOwn ? 'אני' : rev.createdBy.name}
+                    <td>{isOwn ? 'אני' : revision.createdBy.name}</td>
+                    <td>
+                      <StatusBadge type="requestStatus" value={revision.status} />
                     </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge type="requestStatus" value={rev.status} />
-                    </td>
-                    <td className="px-4 py-3 text-gray-500 text-xs">
-                      {formatHebrewDate(rev.updatedAt)}
-                    </td>
-                    <td className="px-4 py-3">
-                      {isOwn && (rev.status === 'Draft' || rev.status === 'Pending') && (
+                    <td className="whitespace-nowrap">{formatHebrewDate(revision.updatedAt)}</td>
+                    <td>
+                      {isOwn && canEdit && revision.status !== 'Obsolete' && (
                         <EditRevisionButton
-                          revisionId={rev.id}
-                          editUrl={getEditHref(rev)}
-                          className="text-xs text-blue-600 hover:underline"
+                          revisionId={revision.id}
+                          articleSlug={revision.article?.slug ?? null}
+                          className="link"
                         />
                       )}
                     </td>
@@ -93,6 +69,6 @@ export default async function DraftsPage() {
           </table>
         </div>
       )}
-    </main>
+    </Page>
   );
 }

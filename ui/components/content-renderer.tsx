@@ -1,13 +1,7 @@
 'use client';
 
 import { useEditor, EditorContent } from '@tiptap/react';
-import { StarterKit } from '@tiptap/starter-kit';
-import { SourceCitationExtension } from '@/ui/extensions/source-citation';
-import { TopicMarkExtension } from '@/ui/extensions/topic-mark';
-import { SageMarkExtension } from '@/ui/extensions/sage-mark';
-import { ReferenceMarkExtension } from '@/ui/extensions/reference-mark';
-import { ImageNodeExtension } from '@/ui/extensions/image-node';
-import { TableExtensions } from '@/ui/extensions/table';
+import { documentExtensions, toDocument } from '@/ui/extensions/document';
 import { ImageVisibilityProvider } from '@/ui/components/image-visibility-context';
 import type { ImageStatusMap } from '@/lib/image-status-map';
 
@@ -28,28 +22,25 @@ export function ContentRenderer({
   imageStatuses,
   className = '',
 }: ContentRendererProps) {
-  const editor = useEditor({
-    extensions: [
-      StarterKit,
-      SourceCitationExtension,
-      TopicMarkExtension,
-      SageMarkExtension,
-      ReferenceMarkExtension,
-      ImageNodeExtension,
-      ...TableExtensions,
-    ],
-    content: (content as object | null) ?? {},
-    editable: false,
-    immediatelyRender: false,
-  });
+  const document = toDocument(content);
+  const editor = useEditor(
+    {
+      extensions: documentExtensions,
+      content: document,
+      editable: false,
+      immediatelyRender: false,
+    },
+    // The editor reads its content once, so another content needs another editor.
+    [JSON.stringify(document)],
+  );
 
-  if (!content) {
-    return <p className="text-gray-400">(אין תוכן)</p>;
+  if (!document) {
+    return <p className="text-gray-600">(אין תוכן)</p>;
   }
 
   return (
     <div className={className} dir="rtl">
-      <div className="prose prose-sm max-w-none">
+      <div className="prose">
         <ImageVisibilityProvider value={{ isOwner, imageStatuses }}>
           <EditorContent editor={editor} />
         </ImageVisibilityProvider>

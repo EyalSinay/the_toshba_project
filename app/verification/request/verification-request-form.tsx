@@ -1,73 +1,63 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { UserPicker } from '@/ui/components/user-picker';
+import { ErrorText } from '@/ui/components/error-text';
+import { UserPicker, type UserOption } from '@/ui/components/user-picker';
+import { useAction } from '@/ui/hooks/use-action';
+import { api } from '@/ui/lib/api';
 
-export function VerificationRequestForm({ userId: _userId }: { userId: string }) {
+const MIN_MESSAGE_LENGTH = 10;
+
+export function VerificationRequestForm() {
   const router = useRouter();
-  const [verifierId, setVerifierId] = useState('');
+  const [verifier, setVerifier] = useState<UserOption | null>(null);
   const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const { pending, error, setError, run } = useAction();
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError('');
-    if (!verifierId) {
-      setError('יש לבחור מאמת');
-      return;
-    }
-    if (message.trim().length < 10) {
-      setError('ההודעה חייבת להכיל לפחות 10 תווים');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const res = await fetch('/api/verification-requests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requestedVerifierId: verifierId, message }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setError(json.error?.message ?? 'אירעה שגיאה');
-        return;
-      }
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!verifier) return setError('יש לבחור מאמת');
+    const body = { requestedVerifierId: verifier.id, message };
+    if (await run(() => api('/api/verification-requests', { method: 'POST', body }))) {
       router.refresh();
-    } catch {
-      setError('אירעה שגיאה');
-    } finally {
-      setSubmitting(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <div>
-        <label className="mb-1 block text-sm font-medium text-gray-700">בחר מאמת</label>
-        <UserPicker value={verifierId} onChange={setVerifierId} placeholder="חפש משתמש מאומת..." />
-      </div>
+    <form onSubmit={handleSubmit} className="card space-y-5 p-6">
+      {verifier ? (
+        <div>
+          <p className="field-label">מאמת</p>
+          <p className="flex items-center gap-3 text-sm">
+            <span className="font-medium">{verifier.name}</span>
+            <span className="text-gray-600">{verifier.email}</span>
+            <button type="button" className="link" onClick={() => setVerifier(null)}>
+              החלפה
+            </button>
+          </p>
+        </div>
+      ) : (
+        <UserPicker label="מאמת" onSelect={setVerifier} />
+      )}
 
-      <div>
-        <label className="mb-1 block text-sm font-medium text-gray-700">הודעה</label>
+      <label className="block">
+        <span className="field-label">הודעה למאמת</span>
         <textarea
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="field"
           rows={4}
+          required
+          minLength={MIN_MESSAGE_LENGTH}
+          maxLength={2000}
           value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          placeholder="הצג את עצמך ופרט מדוע אתה מבקש אימות..."
+          onChange={(event) => setMessage(event.target.value)}
+          placeholder="כמה מילים עליך, ולמה ביקשת אימות"
         />
-      </div>
+      </label>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <button
-        type="submit"
-        disabled={submitting}
-        className="w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-      >
-        {submitting ? 'שולח...' : 'שלח בקשה'}
+      <ErrorText>{error}</ErrorText>
+      <button type="submit" disabled={pending} className="btn btn-primary">
+        {pending ? 'שולח…' : 'שלח בקשה'}
       </button>
     </form>
   );

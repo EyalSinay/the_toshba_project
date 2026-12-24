@@ -1,54 +1,21 @@
-import type { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { requireAuth } from '@/lib/auth-utils';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
-import { listPrintListsByUser } from '@/db/print-list-repository';
 import { createPrintList } from '@/application/print-list/create-print-list';
+import { listPrintListsByUser } from '@/db/print-list-repository';
+import { printListSettingsSchema } from '@/domain/print-list/settings';
+import { apiSuccess } from '@/lib/api-error';
+import { parseBody, route } from '@/lib/api-handler';
+import { requireAuth } from '@/lib/auth-utils';
 
-const settingsSchema = z.object({
-  includeExplanations: z.boolean().optional(),
-  includeClusters: z.boolean().optional(),
-  articleIds: z.array(z.string()).optional(),
-  ordering: z.enum(['custom', 'creation', 'approval']).optional(),
+export const GET = route(async () => {
+  const user = await requireAuth();
+  return apiSuccess(await listPrintListsByUser(user.id));
 });
 
-const createSchema = z.object({
-  settings: settingsSchema.optional(),
+export const POST = route(async ({ request }) => {
+  const user = await requireAuth();
+  const { settings = {} } = await parseBody(
+    request,
+    z.object({ settings: printListSettingsSchema.optional() }),
+  );
+  return apiSuccess(await createPrintList({ user, settings }), 201);
 });
-
-export async function GET() {
-  try {
-    const user = await requireAuth();
-    const lists = await listPrintListsByUser(user.id);
-    return apiSuccess(lists);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (msg === 'UNAUTHORIZED') return ApiErrors.unauthorized();
-    return ApiErrors.internal();
-  }
-}
-
-export async function POST(request: NextRequest) {
-  try {
-    const user = await requireAuth();
-    const body = await request.json();
-    const parsed = createSchema.safeParse(body);
-    if (!parsed.success) {
-      return ApiErrors.validationError('Invalid input', {
-        fields: parsed.error.flatten().fieldErrors,
-      });
-    }
-
-    const list = await createPrintList({
-      user: { id: user.id, status: user.status, role: user.role },
-      settings: parsed.data.settings ?? {},
-    });
-
-    return apiSuccess(list, 201);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (msg === 'UNAUTHORIZED') return ApiErrors.unauthorized();
-    if (msg.includes('Only verified')) return ApiErrors.forbidden(msg);
-    return ApiErrors.internal();
-  }
-}

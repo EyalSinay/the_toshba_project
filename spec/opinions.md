@@ -34,7 +34,7 @@ The opinion edit page (`/articles/[slug]/opinion/[id]/edit`) MUST expose four cl
 2. **Add**: create a new cluster (title, optional introduction, visibility). When visibility is `Shared`, the form must also let the author select the specific users that get access.
 3. **Edit**: rename / change introduction / change visibility of any cluster the author owns. When visibility is `Shared`, the form must also let the author add or remove users from the access list (the chosen list is sent as `accessUserIds` on `PATCH /api/clusters/:id`, which replaces the previous list).
 4. **Delete**: delete a cluster the author owns. Constraints:
-   - The author MUST own at least one other cluster — otherwise deletion is refused (`Cannot delete the only cluster`).
+   - The author MUST own at least one other cluster — otherwise deletion is refused.
    - If the cluster contains any responses, the author MUST pick a target cluster (also owned by them) into which ALL responses in the deleted cluster are moved before the cluster row is deleted. The target cluster id is passed as `?targetClusterId=...` on `DELETE /api/clusters/:id`.
    - The reassign-then-delete flow runs server-side; the `OpinionResponse.cluster` cascade only fires when there are no remaining responses.
 
@@ -61,7 +61,7 @@ Rules:
 - Creating a response requires an existing Article. There is no opinion-on-a-draft flow — if there is no Article yet (the proposed revision has not been approved), there is nothing to opine on.
 - `savedAtRevisionId` is a snapshot of `Article.currentRevisionId` at the time of the most recent save. It is **set on create** and **re-stamped on every successful update** (content edit, cluster reassignment, etc.). It is informational only — used by the UI to flag a response as written for a now-superseded revision.
 - `published` is a boolean draft gate, default `false` on create. The author flips it to `true` via an explicit publish action and may flip it back to `false` at any time.
-- API: `POST /api/opinions` takes `{ articleId, clusterId? }`. The list endpoint `GET /api/articles/:slug/opinions` returns responses for that article (independent of which revision is current). `PATCH /api/opinions/:id` accepts `{ content?, clusterId?, published? }` (at least one required); only the author may PATCH.
+- API: `POST /api/opinions` takes `{ articleId, clusterId? }`. The list endpoint `GET /api/articles/:slug/opinions` returns responses for that article (independent of which revision is current), paged by cursor; the sidebar loads more on request. `PATCH /api/opinions/:id` accepts `{ content?, clusterId?, published? }` (at least one required); only the author may PATCH.
 
 Visibility (server-enforced):
 

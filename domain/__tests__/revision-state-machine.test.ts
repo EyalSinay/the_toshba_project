@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canTransition, validateTransition, isTerminalStatus } from '../revision/state-machine';
+import { canTransition, validateTransition } from '../revision/state-machine';
 import type { RevisionStatus } from '../types';
 
 describe('revision state machine', () => {
@@ -75,28 +75,6 @@ describe('revision state machine', () => {
         expect(result.error).toContain('Draft');
         expect(result.error).toContain('Approved');
       }
-    });
-  });
-
-  describe('isTerminalStatus', () => {
-    it('returns true for Approved', () => {
-      expect(isTerminalStatus('Approved')).toBe(true);
-    });
-
-    it('returns true for Rejected', () => {
-      expect(isTerminalStatus('Rejected')).toBe(true);
-    });
-
-    it('returns false for Draft', () => {
-      expect(isTerminalStatus('Draft')).toBe(false);
-    });
-
-    it('returns false for Pending', () => {
-      expect(isTerminalStatus('Pending')).toBe(false);
-    });
-
-    it('returns true for Obsolete', () => {
-      expect(isTerminalStatus('Obsolete')).toBe(true);
     });
   });
 });

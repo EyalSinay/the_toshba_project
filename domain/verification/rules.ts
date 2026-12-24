@@ -12,14 +12,14 @@ const VALID_VERIFICATION_TRANSITIONS: Record<
 
 export function canVerify(verifier: DomainUser): Result {
   if (verifier.status !== 'VerifiedUser') {
-    return fail('Only verified users can verify others');
+    return fail('רק משתמשים מאומתים יכולים לאמת אחרים');
   }
   return ok();
 }
 
 export function canRequestVerification(user: DomainUser): Result {
   if (user.status !== 'PendingVerification') {
-    return fail('Only pending users can request verification');
+    return fail('רק משתמש שטרם אומת יכול לבקש אימות', 'CONFLICT');
   }
   return ok();
 }
@@ -31,5 +31,5 @@ export function validateVerificationTransition(
   if (VALID_VERIFICATION_TRANSITIONS[from].includes(to)) {
     return ok();
   }
-  return fail(`Cannot transition verification request from '${from}' to '${to}'`);
+  return fail('בקשת האימות כבר טופלה', 'CONFLICT');
 }

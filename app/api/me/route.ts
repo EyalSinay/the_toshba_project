@@ -1,17 +1,8 @@
-import { getCurrentUser } from '@/lib/auth-utils';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
+import { apiSuccess } from '@/lib/api-error';
+import { route } from '@/lib/api-handler';
+import { requireAuth } from '@/lib/auth-utils';
 
-export async function GET() {
-  try {
-    const user = await getCurrentUser();
-    if (!user) return ApiErrors.unauthorized();
-
-    return apiSuccess({
-      id: user.id,
-      role: user.role,
-      status: user.status,
-    });
-  } catch {
-    return ApiErrors.internal();
-  }
-}
+export const GET = route(async () => {
+  const { id, role, status } = await requireAuth();
+  return apiSuccess({ id, role, status });
+});

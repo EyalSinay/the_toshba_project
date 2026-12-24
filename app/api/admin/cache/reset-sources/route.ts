@@ -1,18 +1,10 @@
-import { invalidateSourcesCache } from '@/lib/sources-cache';
-import { invalidateBooksCache } from '@/lib/books-cache';
+import { apiSuccess } from '@/lib/api-error';
+import { route } from '@/lib/api-handler';
 import { requireRole } from '@/lib/auth-utils';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
+import { invalidateSourcesCache } from '@/lib/sources-cache';
 
-export async function POST() {
-  try {
-    await requireRole('Admin');
-    invalidateSourcesCache();
-    invalidateBooksCache();
-    return apiSuccess({ reset: true });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (msg === 'UNAUTHORIZED') return ApiErrors.unauthorized();
-    if (msg === 'FORBIDDEN') return ApiErrors.forbidden();
-    return ApiErrors.internal();
-  }
-}
+export const POST = route(async () => {
+  await requireRole('Admin');
+  invalidateSourcesCache();
+  return apiSuccess({ reset: true });
+});

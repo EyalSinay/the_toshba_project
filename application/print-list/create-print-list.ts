@@ -1,29 +1,29 @@
-import type { DomainUser } from '@/domain/types';
-import { canWriteResponse } from '@/domain/permissions/rules';
-import { createPrintList as dbCreate, type DbPrintList } from '@/db/print-list-repository';
+import { canContribute } from '@/domain/permissions/rules';
+import type { PrintListSettings } from '@/domain/print-list/settings';
+import { assertAllowed, type DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { createPrintList as insertPrintList, type DbPrintList } from '@/db/print-list-repository';
+import { withTransaction } from '@/db/prisma';
 
 export interface CreatePrintListInput {
   user: DomainUser;
-  settings: unknown;
+  settings: PrintListSettings;
 }
 
-export async function createPrintList(input: CreatePrintListInput): Promise<DbPrintList> {
-  if (!canWriteResponse(input.user.status)) {
-    throw new Error('Only verified users can create print lists');
-  }
+export async function createPrintList({
+  user,
+  settings,
+}: CreatePrintListInput): Promise<DbPrintList> {
+  assertAllowed(canContribute(user.status));
 
-  const list = await dbCreate({
-    userId: input.user.id,
-    settings: input.settings,
+  return withTransaction(async () => {
+    const list = await insertPrintList({ userId: user.id, settings });
+    await createAuditLog({
+      action: 'PRINT_LIST_CREATED',
+      entityType: 'PrintList',
+      entityId: list.id,
+      userId: user.id,
+    });
+    return list;
   });
-
-  await createAuditLog({
-    action: 'PRINT_LIST_CREATED',
-    entityType: 'PrintList',
-    entityId: list.id,
-    userId: input.user.id,
-  });
-
-  return list;
 }

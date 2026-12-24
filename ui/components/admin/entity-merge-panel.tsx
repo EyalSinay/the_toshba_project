@@ -1,270 +1,149 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import type { TagEntry } from '@/domain/content/snapshot';
 import { ConfirmDialog } from '@/ui/components/confirm-dialog';
+import { ErrorText } from '@/ui/components/error-text';
+import { useAction } from '@/ui/hooks/use-action';
+import { useEntities, type EntityKind } from '@/ui/hooks/use-entities';
+import { api } from '@/ui/lib/api';
 
-interface Entity {
-  id: string;
-  text: string;
+const LABELS: Record<EntityKind, { search: string; victim: string; winner: string }> = {
+  topics: { search: 'חיפוש נושא', victim: 'מיזוג הנושא', winner: 'הנושא שיישאר' },
+  sages: { search: 'חיפוש חכם', victim: 'מיזוג החכם', winner: 'החכם שיישאר' },
+};
+
+/** Lists topics or sages, and merges one into another. */
+export function EntityMergePanel({ kind }: { kind: EntityKind }) {
+  const queryClient = useQueryClient();
+  const [input, setInput] = useState('');
+  const [victim, setVictim] = useState<TagEntry | null>(null);
+  const [notice, setNotice] = useState('');
+  const { data: entities = [], isPending, isError } = useEntities(kind, input);
+
+  return (
+    <div className="space-y-4">
+      <p role="status" className="alert alert-success empty:hidden">
+        {notice}
+      </p>
+      <input
+        type="search"
+        className="field max-w-md"
+        aria-label={LABELS[kind].search}
+        placeholder={LABELS[kind].search}
+        value={input}
+        onChange={(event) => setInput(event.target.value)}
+      />
+      {isError && <ErrorText>הרשימה לא נטענה</ErrorText>}
+      {!isError && entities.length === 0 && (
+        <p className="text-sm text-gray-600">{isPending ? 'טוען…' : 'לא נמצאו תוצאות'}</p>
+      )}
+      {entities.length > 0 && (
+        <ul className="card divide-y divide-gray-200">
+          {entities.map((entity) => (
+            <li key={entity.id} className="flex items-center justify-between gap-4 px-4 py-2">
+              <span>{entity.text}</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                aria-label={`מיזוג ${entity.text}`}
+                onClick={() => setVictim(entity)}
+              >
+                מיזוג
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {victim && (
+        <MergeDialog
+          kind={kind}
+          victim={victim}
+          onClose={() => setVictim(null)}
+          onMerged={(winner) => {
+            setVictim(null);
+            setNotice(`"${victim.text}" מוזג אל "${winner.text}"`);
+            void queryClient.invalidateQueries({ queryKey: ['entities', kind] });
+          }}
+        />
+      )}
+    </div>
+  );
 }
 
-interface MergeResult {
-  victimText: string;
-  winnerText: string;
-  affectedSnapshots: number;
-  affectedRevisions: number;
+interface MergeDialogProps {
+  kind: EntityKind;
+  victim: TagEntry;
+  onClose: () => void;
+  onMerged: (winner: TagEntry) => void;
 }
 
-interface EntityMergePanelProps {
-  kind: 'topic' | 'sage';
-  /** API endpoint for listing entities — must support `?search=` and return `{ data: Entity[] }`. */
-  listEndpoint: string;
-  /** API endpoint for performing the merge. POST `{ victimId, winnerId }`. */
-  mergeEndpoint: string;
-  labels: {
-    /** Page title shown above the panel (e.g. "ניהול נושאים"). */
-    heading: string;
-    /** Singular noun in the dialog (e.g. "נושא"). */
-    singular: string;
-    /** Plural noun used in empty state etc. (e.g. "נושאים"). */
-    plural: string;
-  };
-}
+function MergeDialog({ kind, victim, onClose, onMerged }: MergeDialogProps) {
+  const [input, setInput] = useState('');
+  const [winner, setWinner] = useState<TagEntry | null>(null);
+  const { data = [] } = useEntities(kind, input);
+  const { pending, error, run } = useAction();
 
-async function fetchEntities(endpoint: string, search: string): Promise<Entity[]> {
-  const url = search.trim()
-    ? `${endpoint}?search=${encodeURIComponent(search.trim())}`
-    : endpoint;
-  const res = await fetch(url);
-  if (!res.ok) return [];
-  const json = (await res.json()) as { data?: Entity[] };
-  return Array.isArray(json.data) ? json.data : [];
-}
-
-export function EntityMergePanel({
-  kind: _kind,
-  listEndpoint,
-  mergeEndpoint,
-  labels,
-}: EntityMergePanelProps) {
-  const [search, setSearch] = useState('');
-  const [items, setItems] = useState<Entity[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [victim, setVictim] = useState<Entity | null>(null);
-  const [winnerSearch, setWinnerSearch] = useState('');
-  const [winnerOptions, setWinnerOptions] = useState<Entity[]>([]);
-  const [selectedWinner, setSelectedWinner] = useState<Entity | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [lastResult, setLastResult] = useState<MergeResult | null>(null);
-
-  const refresh = async (q: string) => {
-    setLoading(true);
-    try {
-      const data = await fetchEntities(listEndpoint, q);
-      setItems(data);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const t = setTimeout(() => refresh(search), 200);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
-
-  useEffect(() => {
-    if (!victim) return;
-    const t = setTimeout(async () => {
-      const data = await fetchEntities(listEndpoint, winnerSearch);
-      setWinnerOptions(data.filter((e) => e.id !== victim.id));
-    }, 200);
-    return () => clearTimeout(t);
-  }, [victim, winnerSearch, listEndpoint]);
-
-  function openMerge(item: Entity) {
-    setVictim(item);
-    setWinnerSearch('');
-    setWinnerOptions([]);
-    setSelectedWinner(null);
-    setError('');
-  }
-
-  function closeMerge() {
-    setVictim(null);
-    setSelectedWinner(null);
-    setError('');
-  }
-
-  async function submitMerge() {
-    if (!victim || !selectedWinner) return;
-    setSubmitting(true);
-    setError('');
-    try {
-      const res = await fetch(mergeEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ victimId: victim.id, winnerId: selectedWinner.id }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setError(json?.error?.message ?? 'שגיאה במיזוג');
-        return;
-      }
-      setLastResult({
-        victimText: victim.text,
-        winnerText: selectedWinner.text,
-        affectedSnapshots: json.data?.affectedSnapshots ?? 0,
-        affectedRevisions: json.data?.affectedRevisions ?? 0,
-      });
-      closeMerge();
-      await refresh(search);
-    } finally {
-      setSubmitting(false);
+  async function merge() {
+    if (!winner) return;
+    const body = { victimId: victim.id, winnerId: winner.id };
+    if (await run(() => api(`/api/admin/${kind}/merge`, { method: 'POST', body }))) {
+      onMerged(winner);
     }
   }
 
   return (
-    <div>
-      <h1 className="mb-6 text-2xl font-bold">{labels.heading}</h1>
-
-      {lastResult && (
-        <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-          מוזג בהצלחה: &quot;{lastResult.victimText}&quot; → &quot;{lastResult.winnerText}&quot;.
-          עודכנו {lastResult.affectedSnapshots} snapshots ו-{lastResult.affectedRevisions} גרסאות.
-          <button
-            type="button"
-            onClick={() => setLastResult(null)}
-            className="mr-3 underline"
-          >
-            סגור
-          </button>
-        </div>
-      )}
-
-      <div className="mb-4">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={`חיפוש ${labels.plural}...`}
-          className="w-full max-w-md rounded-md border border-gray-300 px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-gray-200 text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-4 py-3 text-right font-medium text-gray-600">טקסט</th>
-              <th className="px-4 py-3"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {loading && items.length === 0 ? (
-              <tr>
-                <td colSpan={2} className="px-4 py-6 text-center text-gray-500">
-                  טוען...
-                </td>
-              </tr>
-            ) : items.length === 0 ? (
-              <tr>
-                <td colSpan={2} className="px-4 py-6 text-center text-gray-500">
-                  לא נמצאו {labels.plural}
-                </td>
-              </tr>
-            ) : (
-              items.map((item) => (
-                <tr key={item.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-medium text-gray-800">{item.text}</td>
-                  <td className="px-4 py-3 text-left">
-                    <button
-                      type="button"
-                      onClick={() => openMerge(item)}
-                      className="rounded bg-orange-100 px-3 py-1 text-xs text-orange-700 hover:bg-orange-200"
-                    >
-                      מזג
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <ConfirmDialog
-        open={Boolean(victim)}
-        onClose={() => {
-          if (!submitting) closeMerge();
-        }}
-        title={`מיזוג ${labels.singular}: "${victim?.text ?? ''}"`}
-        actions={[
-          {
-            label: 'ביטול',
-            onClick: closeMerge,
-            variant: 'secondary',
-            disabled: submitting,
-          },
-          {
-            label: submitting
-              ? 'ממזג...'
-              : selectedWinner
-                ? `מזג אל "${selectedWinner.text}"`
-                : 'בחר שורד',
-            onClick: submitMerge,
-            variant: 'danger',
-            disabled: !selectedWinner || submitting,
-          },
-        ]}
-      >
-        <div className="space-y-3">
-          <p className="text-sm text-gray-700">
-            בחר את ה{labels.singular} ש&quot;ישרוד&quot;. כל ה-snapshots וכל הופעות
-            ה{labels.singular} בגוף הגרסאות יעודכנו, וה{labels.singular} הנוכחי יימחק.{' '}
-            <strong>פעולה זו אינה הפיכה.</strong>
-          </p>
-
+    <ConfirmDialog
+      open
+      onClose={onClose}
+      title={`${LABELS[kind].victim} "${victim.text}"`}
+      actions={[
+        {
+          label: pending ? 'ממזג…' : winner ? `מיזוג אל "${winner.text}"` : 'מיזוג',
+          onClick: () => void merge(),
+          variant: 'danger',
+          disabled: !winner || pending,
+        },
+        { label: 'ביטול', onClick: onClose, variant: 'secondary', disabled: pending },
+      ]}
+    >
+      <div className="space-y-3">
+        <p>
+          &quot;{victim.text}&quot; יוחלף במה שייבחר כאן, בכל המאמרים, הגרסאות והדעות, ויימחק. אי
+          אפשר לבטל את המיזוג.
+        </p>
+        <label className="block">
+          <span className="field-label">{LABELS[kind].winner}</span>
           <input
-            type="text"
-            value={winnerSearch}
-            onChange={(e) => {
-              setWinnerSearch(e.target.value);
-              setSelectedWinner(null);
+            type="search"
+            className="field"
+            value={input}
+            onChange={(event) => {
+              setInput(event.target.value);
+              setWinner(null);
             }}
-            placeholder={`חפש ${labels.singular} שורד...`}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-            autoFocus
           />
-
-          <div className="max-h-60 overflow-y-auto rounded-md border border-gray-200">
-            {winnerOptions.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-gray-500">
-                {winnerSearch.trim() ? 'אין תוצאות' : `הקלד לחיפוש ${labels.plural}`}
-              </p>
-            ) : (
-              <ul className="divide-y divide-gray-100">
-                {winnerOptions.map((opt) => (
-                  <li key={opt.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedWinner(opt)}
-                      className={`block w-full px-3 py-2 text-right text-sm hover:bg-blue-50 ${
-                        selectedWinner?.id === opt.id ? 'bg-blue-100 font-medium' : ''
-                      }`}
-                    >
-                      {opt.text}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {error && <p className="text-sm text-red-600">{error}</p>}
-        </div>
-      </ConfirmDialog>
-    </div>
+        </label>
+        <ul className="max-h-60 divide-y divide-gray-200 overflow-y-auto rounded-md border border-gray-200">
+          {data
+            .filter(({ id }) => id !== victim.id)
+            .map((entity) => (
+              <li key={entity.id}>
+                <button
+                  type="button"
+                  aria-pressed={entity.id === winner?.id}
+                  className="w-full px-3 py-2 text-start hover:bg-gray-50 aria-pressed:bg-blue-100 aria-pressed:font-medium"
+                  onClick={() => setWinner(entity)}
+                >
+                  {entity.text}
+                </button>
+              </li>
+            ))}
+        </ul>
+        <ErrorText>{error}</ErrorText>
+      </div>
+    </ConfirmDialog>
   );
 }

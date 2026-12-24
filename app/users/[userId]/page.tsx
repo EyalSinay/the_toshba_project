@@ -1,116 +1,114 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { findUserById } from '@/db/user-repository';
 import {
-  findVerificationByUserId,
-  findRequestsByRequester,
   findPendingRequestByRequester,
+  findRequestsByRequester,
+  findVerificationByUserId,
+  type DbVerificationRequest,
 } from '@/db/verification-repository';
 import { getCurrentUser } from '@/lib/auth-utils';
-import { StatusBadge } from '@/ui/components/status-badge';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { Page } from '@/ui/components/page';
+import { StatusBadge } from '@/ui/components/status-badge';
 
-export default async function UserProfilePage({
-  params,
-}: {
+interface UserProfilePageProps {
   params: Promise<{ userId: string }>;
-}) {
-  const { userId } = await params;
-  const [user, verification, currentUser] = await Promise.all([
-    findUserById(userId),
-    findVerificationByUserId(userId),
-    getCurrentUser(),
-  ]);
+}
 
+const loadUser = cache(findUserById);
+
+export async function generateMetadata({ params }: UserProfilePageProps): Promise<Metadata> {
+  const user = await loadUser((await params).userId);
+  return { title: user?.name };
+}
+
+export default async function UserProfilePage({ params }: UserProfilePageProps) {
+  const { userId } = await params;
+  const [user, viewer] = await Promise.all([loadUser(userId), getCurrentUser()]);
   if (!user) notFound();
 
-  const activeVerification = user.status === 'VerifiedUser' ? verification : null;
-  const isOwnProfile = currentUser?.id === userId;
-  const allOwnRequests = isOwnProfile ? await findRequestsByRequester(userId) : [];
-  const ownRequests =
-    user.status === 'VerifiedUser'
-      ? allOwnRequests
-      : allOwnRequests.filter((r) => r.status !== 'Approved');
-  const viewerPendingRequest =
-    currentUser?.status === 'PendingVerification'
-      ? await findPendingRequestByRequester(currentUser.id)
-      : null;
-  const isVerifierOfViewerPending =
-    !!viewerPendingRequest && viewerPendingRequest.requestedVerifierId === userId;
+  const isOwnProfile = viewer?.id === userId;
+  const isVerified = user.status === 'VerifiedUser';
+  const [verification, ownRequests, viewerRequest] = await Promise.all([
+    isVerified ? findVerificationByUserId(userId) : null,
+    isOwnProfile ? findRequestsByRequester(userId) : [],
+    viewer?.status === 'PendingVerification' ? findPendingRequestByRequester(viewer.id) : null,
+  ]);
+  // After a revocation an old approval no longer says anything.
+  const shownRequests = isVerified
+    ? ownRequests
+    : ownRequests.filter((request) => request.status !== 'Approved');
 
   return (
-    <main className="px-4 py-8">
-      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <h1 className="mb-1 text-2xl font-bold">{user.name}</h1>
-        <p className="mb-4 text-sm text-gray-500">{user.email}</p>
-
-        <div className="mb-4 flex gap-2">
+    <Page
+      width="narrow"
+      title={user.name}
+      // Emails are for members only.
+      subtitle={viewer && user.email}
+      actions={
+        <>
           <StatusBadge type="userStatus" value={user.status} />
           {user.role !== 'User' && <StatusBadge type="userRole" value={user.role} />}
-        </div>
-
-        {activeVerification && (
-          <p className="text-sm text-gray-600">
+        </>
+      }
+    >
+      <div className="space-y-6">
+        {verification && (
+          <p>
             אומת על ידי{' '}
-            <a href={`/users/${activeVerification.verifiedBy.id}`} className="font-medium underline">
-              {activeVerification.verifiedBy.name}
-            </a>{' '}
-            בתאריך{' '}
-            {formatHebrewDate(activeVerification.createdAt)}
+            <Link href={`/users/${verification.verifiedBy.id}`} className="link">
+              {verification.verifiedBy.name}
+            </Link>{' '}
+            בתאריך {formatHebrewDate(verification.createdAt)}
           </p>
         )}
 
-        {user.status === 'PendingVerification' &&
-          isOwnProfile &&
-          !viewerPendingRequest && (
-            <a
-              href="/verification/request"
-              className="mt-4 inline-block rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-            >
-              בקש אימות
-            </a>
-          )}
+        {isOwnProfile && !isVerified && !viewerRequest && (
+          <Link href="/verification/request" className="btn btn-primary">
+            בקשת אימות
+          </Link>
+        )}
+        {viewerRequest?.requestedVerifierId === userId && (
+          <Link href="/verification/request" className="btn btn-warning">
+            צפייה בבקשת האימות ששלחת
+          </Link>
+        )}
 
-        {!isOwnProfile && isVerifierOfViewerPending && (
-          <a
-            href="/verification/request"
-            className="mt-4 inline-block rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700"
-          >
-            צפה בבקשת האימות
-          </a>
+        {shownRequests.length > 0 && (
+          <section>
+            <h2 className="mb-3 text-lg font-semibold">בקשות האימות שלי</h2>
+            <ul className="card divide-y divide-gray-200">
+              {shownRequests.map((request) => (
+                <li key={request.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                  <span>
+                    אל <strong>{request.verifier.name}</strong>
+                  </span>
+                  <RequestOutcome request={request} verifierId={verification?.verifiedByUserId} />
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </div>
-
-      {isOwnProfile && ownRequests.length > 0 && (
-        <section className="mt-6">
-          <h2 className="mb-3 text-lg font-semibold">בקשות אימות שלי</h2>
-          <ul className="space-y-2">
-            {ownRequests.map((req) => {
-              const closedByAdmin =
-                !!activeVerification &&
-                req.status === 'Approved' &&
-                activeVerification.verifiedByUserId !== req.requestedVerifierId;
-
-              return (
-                <li
-                  key={req.id}
-                  className="flex items-center justify-between rounded-md border border-gray-200 bg-white px-4 py-3 text-sm"
-                >
-                  <span>
-                    אל <strong>{req.verifier.name}</strong>
-                  </span>
-                  {closedByAdmin ? (
-                    <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700">
-                      אומת על ידי המערכת
-                    </span>
-                  ) : (
-                    <StatusBadge type="requestStatus" value={req.status} />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-    </main>
+    </Page>
   );
+}
+
+/** A direct verification by an admin also closes the open request to someone else. */
+function RequestOutcome({
+  request,
+  verifierId,
+}: {
+  request: DbVerificationRequest;
+  verifierId?: string;
+}) {
+  const verifiedByOther =
+    request.status === 'Approved' &&
+    verifierId !== undefined &&
+    verifierId !== request.requestedVerifierId;
+  if (verifiedByOther) return <span className="text-sm text-gray-600">אומת על ידי ההנהלה</span>;
+  return <StatusBadge type="requestStatus" value={request.status} />;
 }

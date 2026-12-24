@@ -1,214 +1,162 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import type { Editor } from '@tiptap/core';
-import { insertSourceCitation, getCitationList } from '@/ui/extensions/source-citation';
-import type { DbSourceItem } from '@/ui/hooks/use-sources';
-import type { SnapshotTag } from '@/ui/hooks/use-editor-state';
-import { useListNavigation } from '@/ui/hooks/use-list-navigation';
-import { normalizeHebrewPunctuation } from '@/lib/hebrew-punctuation';
-import { completePrefix } from '@/lib/complete-prefix';
+import { useId, useMemo, useState } from 'react';
+import type { CitationRange } from '@/domain/content/citation';
+import { sourceEntry, type SourceEntry } from '@/domain/content/snapshot';
+import { ErrorText } from '@/ui/components/error-text';
+import { optionId, useListNavigation } from '@/ui/hooks/use-list-navigation';
+import { canEndRange, useSourceRangePicker } from '@/ui/hooks/use-source-range-picker';
+import { useSources } from '@/ui/hooks/use-sources';
+import { searchSources } from '@/ui/lib/search-sources';
+import { InsertPanel } from './insert-panel';
+import { MissingSourceForm } from './missing-source-form';
+import { SourceRangeViewer } from './source-range-viewer';
 
 interface SourcesPanelProps {
-  editor: Editor;
-  sources: DbSourceItem[];
-  revisionId: string;
-  onAbstractAdd?: (tag: SnapshotTag) => void;
+  onInsert: (range: CitationRange) => void;
+  onInsertMissing: (text: string) => Promise<void>;
+  /** Attaches the range to the document without citing it in the text. */
+  onAttach?: (source: SourceEntry) => void;
   onClose: () => void;
 }
 
-export function SourcesPanel({
-  editor,
-  sources,
-  revisionId,
-  onAbstractAdd,
-  onClose,
-}: SourcesPanelProps) {
-  const [query, setQuery] = useState('');
-  const [showMissing, setShowMissing] = useState(false);
-  const [missingText, setMissingText] = useState('');
-  const [submittingMissing, setSubmittingMissing] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
+/** Cites a range of words from the catalog, or a source missing from it. */
+export function SourcesPanel({ onInsert, onInsertMissing, onAttach, onClose }: SourcesPanelProps) {
+  const { sources, byId, isReady, isError } = useSources();
+  const listId = useId();
+  const [input, setInput] = useState('');
+  const [describingMissing, setDescribingMissing] = useState(false);
+  const { start, end, picked, pick, reset, range, setRange } = useSourceRangePicker(sources);
+  const matches = useMemo(() => searchSources(sources, input), [sources, input]);
+  const { activeItem, setActiveId, handleArrows } = useListNavigation(matches);
 
-  useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    }
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [onClose]);
+  if (describingMissing) {
+    return (
+      <InsertPanel title="מקור חסר" onClose={onClose} className="w-80">
+        <MissingSourceForm
+          onSubmit={async (text) => {
+            await onInsertMissing(text);
+            onClose();
+          }}
+          onBack={() => setDescribingMissing(false)}
+        />
+      </InsertPanel>
+    );
+  }
 
-  const normalizedQuery = normalizeHebrewPunctuation(query.trim().toLowerCase());
-  const filtered = normalizedQuery
-    ? sources.filter((s) => {
-        const label = normalizeHebrewPunctuation(s.label.toLowerCase());
-        const book = normalizeHebrewPunctuation(s.book.toLowerCase());
-        return label.includes(normalizedQuery) || book.includes(normalizedQuery);
-      })
-    : sources;
-
-  const visible = filtered.slice(0, 50);
-  const nav = useListNavigation(visible, (s) => s.id);
-
-  function handleSelect(source: DbSourceItem) {
-    insertSourceCitation(editor, source.id);
+  function insert() {
+    if (!range) return;
+    onInsert(range);
     onClose();
   }
 
-  function handleAbstract(source: DbSourceItem) {
-    onAbstractAdd?.({ id: source.id, text: source.label });
+  function attach() {
+    const first = range && byId.get(range.startSourceId);
+    const last = range && byId.get(range.endSourceId);
+    if (!first || !last) return;
+    onAttach?.(sourceEntry(range, first, last));
     onClose();
-  }
-
-  async function handleMissingSubmit() {
-    if (!missingText.trim()) return;
-    setSubmittingMissing(true);
-    try {
-      // Compute citation number based on current document state
-      const citations = getCitationList(editor.state.doc);
-      const citationNumber = citations.length + 1;
-
-      // Insert into editor first
-      insertSourceCitation(editor, 'missing', missingText.trim());
-
-      // Then record in DB
-      await fetch(`/api/revisions/${revisionId}/missing-sources`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ citationNumber, text: missingText.trim() }),
-      });
-
-      onClose();
-    } finally {
-      setSubmittingMissing(false);
-    }
   }
 
   return (
-    <div
-      ref={panelRef}
-      className="absolute z-50 mt-1 w-80 rounded-lg border border-gray-200 bg-white shadow-lg"
-      dir="rtl"
-    >
-      <div className="border-b border-gray-100 px-3 py-2">
-        <p className="text-xs font-medium text-gray-600">הוסף מקור</p>
-      </div>
-
-      {!showMissing ? (
-        <>
-          <div className="p-2">
-            <input
-              autoFocus
-              type="text"
-              className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-              placeholder="חיפוש מקור..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  onClose();
-                  return;
-                }
-                if (nav.handleKeyDown(e)) return;
-                if (e.key === 'ArrowLeft' && nav.activeItem) {
-                  const input = e.currentTarget;
-                  if (
-                    input.selectionStart === input.value.length &&
-                    input.selectionEnd === input.value.length
-                  ) {
-                    const next = completePrefix(query, nav.activeItem.label);
-                    if (next !== null) {
-                      e.preventDefault();
-                      setQuery(next);
-                    }
-                  }
-                  return;
-                }
-                if (e.key === 'Enter' && nav.activeItem) {
-                  e.preventDefault();
-                  handleSelect(nav.activeItem);
-                }
-              }}
-            />
-          </div>
-
-          <div className="max-h-56 overflow-y-auto">
-            {visible.map((source, index) => (
-              <div
+    <InsertPanel title="הוספת מקור" onClose={onClose} className="w-200">
+      <div className="flex flex-col gap-3 p-3 md:flex-row">
+        <div className="md:w-72 md:shrink-0">
+          <input
+            // The panel opens on the user's request, to type here.
+            autoFocus
+            type="text"
+            role="combobox"
+            aria-expanded={matches.length > 0}
+            aria-controls={listId}
+            aria-activedescendant={activeItem && optionId(activeItem.id)}
+            className="field"
+            aria-label="חיפוש מקור"
+            placeholder="חיפוש מקור"
+            autoComplete="off"
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (handleArrows(event)) return;
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              if (activeItem) pick(activeItem);
+            }}
+          />
+          <p role="status" className="my-2 text-xs text-gray-600">
+            {!start && 'יש לבחור את המקור שבו הציטוט מתחיל'}
+            {start && !end && 'אפשר לבחור גם מקור סיום, מאותו ספר'}
+          </p>
+          <ul id={listId} role="listbox" aria-label="מקורות" className="h-60 overflow-y-auto">
+            {matches.map((source) => (
+              <li
                 key={source.id}
-                ref={nav.setItemRef(source.id)}
-                className={`flex items-center justify-between gap-1 px-3 py-1.5 ${
-                  index === nav.activeIndex ? 'bg-amber-50' : 'hover:bg-gray-50'
-                }`}
-                onMouseEnter={() => nav.setActiveIndex(index)}
+                id={optionId(source.id)}
+                role="option"
+                aria-selected={source === activeItem}
               >
                 <button
                   type="button"
-                  className="flex-1 text-right text-sm text-gray-700"
-                  onClick={() => handleSelect(source)}
+                  tabIndex={-1}
+                  className={`flex w-full items-center gap-2 rounded px-2 py-1 text-start text-sm ${
+                    source === activeItem ? 'bg-amber-50' : ''
+                  } ${start && !end && !canEndRange(start, source) ? 'text-gray-500' : ''}`}
+                  onMouseEnter={() => setActiveId(source.id)}
+                  onClick={() => pick(source)}
                 >
-                  <span className="font-medium">{source.label}</span>
-                  <span className="mr-1 text-xs text-gray-400">({source.book})</span>
+                  <span className="flex-1">{source.label}</span>
+                  {source.id === start?.id && <RangeEndBadge>התחלה</RangeEndBadge>}
+                  {source.id === end?.id && <RangeEndBadge>סיום</RangeEndBadge>}
                 </button>
-                {onAbstractAdd && (
-                  <button
-                    type="button"
-                    className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500 hover:bg-amber-100 hover:text-amber-700"
-                    title="הוסף לרשימה בלבד"
-                    onClick={() => handleAbstract(source)}
-                  >
-                    רקע
-                  </button>
-                )}
-              </div>
+              </li>
             ))}
-            {filtered.length === 0 && (
-              <p className="px-3 py-2 text-xs text-gray-400">לא נמצאו מקורות</p>
-            )}
-          </div>
-
-          <div className="border-t border-gray-100 p-2">
-            <button
-              type="button"
-              className="w-full rounded bg-gray-50 px-2 py-1.5 text-right text-xs text-gray-600 hover:bg-gray-100"
-              onClick={() => setShowMissing(true)}
-            >
-              מקור חסר
-            </button>
-          </div>
-        </>
-      ) : (
-        <div className="p-3 space-y-2">
-          <p className="text-xs text-gray-600">תאר את המקור החסר:</p>
-          <textarea
-            autoFocus
-            className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-            rows={3}
-            placeholder="תיאור המקור..."
-            value={missingText}
-            onChange={(e) => setMissingText(e.target.value)}
-          />
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="flex-1 rounded bg-amber-600 px-2 py-1.5 text-xs text-white hover:bg-amber-700 disabled:opacity-50"
-              onClick={handleMissingSubmit}
-              disabled={submittingMissing || !missingText.trim()}
-            >
-              {submittingMissing ? 'מוסיף...' : 'הוסף'}
-            </button>
-            <button
-              type="button"
-              className="rounded bg-gray-100 px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-200"
-              onClick={() => setShowMissing(false)}
-            >
-              חזרה
-            </button>
-          </div>
+          </ul>
+          {isError && <ErrorText>רשימת המקורות לא נטענה</ErrorText>}
+          {!isReady && !isError && <p className="text-sm text-gray-600">טוען מקורות…</p>}
+          {isReady && matches.length === 0 && (
+            <p className="text-sm text-gray-600">לא נמצאו מקורות</p>
+          )}
         </div>
-      )}
-    </div>
+        <div className="min-w-0 flex-1">
+          <SourceRangeViewer sources={picked} range={range} onRangeChange={setRange} />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2 border-t border-gray-200 p-3">
+        <button type="button" className="btn btn-primary btn-sm" onClick={insert} disabled={!range}>
+          הוספה לטקסט
+        </button>
+        {onAttach && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={attach}
+            disabled={!range}
+            title="הוספה לרשימת המקורות בלבד, בלי להכניס לטקסט"
+          >
+            הוספה לרשימה בלבד
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={reset}
+          disabled={!start}
+        >
+          בחירה מחדש
+        </button>
+        <button
+          type="button"
+          className="link ms-auto text-sm"
+          onClick={() => setDescribingMissing(true)}
+        >
+          המקור לא נמצא ברשימה
+        </button>
+      </div>
+    </InsertPanel>
   );
+}
+
+function RangeEndBadge({ children }: { children: string }) {
+  return <span className="rounded bg-amber-700 px-1.5 text-xs text-white">{children}</span>;
 }

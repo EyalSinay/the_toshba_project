@@ -1,116 +1,72 @@
-import { notFound, redirect } from 'next/navigation';
-import { getCurrentUser } from '@/lib/auth-utils';
-import { findPrintListById } from '@/db/print-list-repository';
-import { prisma } from '@/db/prisma';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { listPrintableArticles } from '@/db/article-repository';
 import { listResponsesByArticle } from '@/db/opinion-repository';
+import { findPrintListById } from '@/db/print-list-repository';
+import { orderArticles, readPrintListSettings } from '@/domain/print-list/settings';
 import { getImageStatusMap } from '@/lib/image-status-map';
-import { PrintListPrintView } from '@/ui/components/print-list-print-view';
+import { requirePageViewer } from '@/lib/page-guards';
+import { ContentRenderer } from '@/ui/components/content-renderer';
+import { EmptyState, Page } from '@/ui/components/page';
+import { PrintButton } from './print-button';
 
-interface PrintSettings {
-  includeExplanations?: boolean;
-  includeClusters?: boolean;
-  articleIds?: string[];
-  ordering?: 'custom' | 'creation' | 'approval';
-}
+export const metadata: Metadata = { title: 'הדפסה' };
 
-export default async function PrintListPrintPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+const MAX_OPINIONS_PER_ARTICLE = 100;
+
+export default async function PrintListPrintPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [currentUser, list] = await Promise.all([
-    getCurrentUser(),
-    findPrintListById(id),
-  ]);
+  const viewer = await requirePageViewer(`/print-lists/${id}/print`);
+  const list = await findPrintListById(id);
+  if (list?.userId !== viewer.id) notFound();
 
-  if (!currentUser) redirect(`/login?callbackUrl=/print-lists/${id}/print`);
-  if (!list) notFound();
-  if (list.userId !== currentUser.id) notFound();
-
-  const settings = (list.settings as PrintSettings) ?? {};
-  const articleIds = settings.articleIds ?? [];
-
-  if (articleIds.length === 0) {
+  const settings = readPrintListSettings(list.settings);
+  const articles = orderArticles(await listPrintableArticles(settings.articleIds ?? []), settings);
+  if (articles.length === 0) {
     return (
-      <main className="px-4 py-8" dir="rtl">
-        <p className="text-gray-500">לא נבחרו מאמרים להדפסה.</p>
-      </main>
+      <Page title="הדפסה" width="narrow">
+        <EmptyState>לא נבחרו מאמרים להדפסה.</EmptyState>
+      </Page>
     );
   }
 
-  // Fetch articles with their current revision content
-  const articles = await prisma.article.findMany({
-    where: { id: { in: articleIds } },
-    select: {
-      id: true,
-      title: true,
-      currentRevisionId: true,
-      createdAt: true,
-    },
-  });
-
-  // Order articles based on settings
-  let orderedArticles = articles;
-  if (settings.ordering === 'custom') {
-    const idOrder = new Map(articleIds.map((aid, i) => [aid, i]));
-    orderedArticles = [...articles].sort(
-      (a, b) => (idOrder.get(a.id) ?? 0) - (idOrder.get(b.id) ?? 0),
-    );
-  } else if (settings.ordering === 'creation') {
-    orderedArticles = [...articles].sort(
-      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-    );
-  }
-
-  // Fetch content for each article's current revision
-  const articleData = await Promise.all(
-    orderedArticles.map(async (article) => {
-      let content: unknown = null;
-      let opinions: Array<{
-        id: string;
-        content: unknown;
-        user: { id: string; name: string };
-        cluster: { id: string; title: string; visibility: string; ownerUserId: string };
-      }> = [];
-
-      if (article.currentRevisionId) {
-        const revision = await prisma.articleRevision.findUnique({
-          where: { id: article.currentRevisionId },
-          select: { content: true },
-        });
-        content = revision?.content;
-      }
-
-      if (settings.includeClusters) {
-        opinions = await listResponsesByArticle(article.id, currentUser.id);
-      }
-
-      const imageStatuses = article.currentRevisionId
-        ? await getImageStatusMap(article.currentRevisionId)
-        : {};
-
-      return {
-        id: article.id,
-        title: article.title,
-        content,
-        imageStatuses,
-        opinions: opinions.map((o) => ({
-          id: o.id,
-          content: o.content,
-          user: { name: o.user.name },
-          cluster: { title: o.cluster.title },
-        })),
-      };
-    }),
+  const sections = await Promise.all(
+    articles.map(async ({ id: articleId, title, currentRevision }) => ({
+      id: articleId,
+      title,
+      content: currentRevision?.content,
+      imageStatuses: await getImageStatusMap(currentRevision?.content),
+      opinions: settings.includeClusters
+        ? await listResponsesByArticle(articleId, viewer.id, { limit: MAX_OPINIONS_PER_ARTICLE })
+        : [],
+    })),
   );
 
   return (
-    <main className="px-4 py-8">
-      <PrintListPrintView
-        articles={articleData}
-        includeClusters={settings.includeClusters ?? false}
-      />
+    <main className="mx-auto w-full max-w-3xl px-4 py-8">
+      <PrintButton />
+      {sections.map(({ id: articleId, title, content, imageStatuses, opinions }) => (
+        <article
+          key={articleId}
+          className="mb-12 break-after-page border-b border-gray-300 pb-12 last:mb-0 last:break-after-auto last:border-0 print:border-0"
+        >
+          <h1 className="mb-5 font-serif text-3xl font-bold">{title}</h1>
+          <ContentRenderer content={content} isOwner={false} imageStatuses={imageStatuses} />
+          {opinions.length > 0 && (
+            <section className="mt-8 space-y-6 border-t border-gray-300 pt-5">
+              <h2 className="text-xl font-semibold">תגובות דעה</h2>
+              {opinions.map((opinion) => (
+                <div key={opinion.id}>
+                  <h3 className="text-sm text-gray-600">
+                    {opinion.user.name} · {opinion.cluster.title}
+                  </h3>
+                  <ContentRenderer content={opinion.content} isOwner={false} imageStatuses={{}} />
+                </div>
+              ))}
+            </section>
+          )}
+        </article>
+      ))}
     </main>
   );
 }

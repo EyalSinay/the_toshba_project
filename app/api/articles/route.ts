@@ -1,93 +1,70 @@
-import type { NextRequest } from 'next/server';
 import { z } from 'zod';
-import {
-  listArticles,
-  listArticlesForTable,
-  type ArticleSortColumn,
-  type SortDir,
-} from '@/db/article-repository';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
-import {
-  parsePaginationParams,
-  toPaginated,
-  DEFAULT_PAGE_SIZE,
-  MAX_PAGE_SIZE,
-} from '@/lib/pagination';
+import { SORT_COLUMNS, SORT_DIRS } from '@/domain/articles-list/view-config';
+import { listArticles, listArticlesForTable } from '@/db/article-repository';
+import { apiSuccess } from '@/lib/api-error';
+import { parseQueryParam, route } from '@/lib/api-handler';
+import { parsePaginationParams, toPaginated } from '@/lib/pagination';
+import { searchParam } from '@/lib/request-schemas';
+import { getCachedSources } from '@/lib/sources-cache';
 
-const sortSchema = z.enum(['title', 'sources', 'topics', 'sages', 'updatedAt']);
-const dirSchema = z.enum(['asc', 'desc']);
+const TABLE_PARAMS = [
+  'sort',
+  'dir',
+  'books',
+  'topicIds',
+  'sageIds',
+  'sourceIds',
+  'searchInContent',
+] as const;
+const MAX_LIST_ITEMS = 200;
 
-function parseList(raw: string | null): string[] | undefined {
-  if (!raw) return undefined;
-  const items = raw.split(',').map((s) => s.trim()).filter(Boolean);
+function parseList(url: URL, name: string): string[] | undefined {
+  const items = (url.searchParams.get(name) ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, MAX_LIST_ITEMS);
   return items.length > 0 ? items : undefined;
 }
 
-function isBool(raw: string | null): boolean {
-  return raw === '1' || raw === 'true';
+/** Unknown ids match nothing: a saved view may still name a deleted source. */
+async function resolveSourceRefs(ids: string[] | undefined) {
+  if (!ids) return undefined;
+  const wanted = new Set(ids);
+  return (await getCachedSources())
+    .filter((source) => wanted.has(source.id))
+    .map(({ bookIndex, sourceIndex }) => ({ bookIndex, sourceIndex }));
 }
 
-export async function GET(request: NextRequest) {
-  try {
-    const url = new URL(request.url);
-    const { cursor, limit } = parsePaginationParams(url);
-    const search = url.searchParams.get('search') ?? undefined;
+export const GET = route(async ({ request }) => {
+  const url = request.nextUrl;
+  const { cursor, limit } = parsePaginationParams(url);
+  const search = searchParam(url);
 
-    // Detect whether any "table view" param is present. If not, fall back to
-    // the legacy cursor-by-id behavior used by article autocomplete elsewhere.
-    const sortRaw = url.searchParams.get('sort');
-    const dirRaw = url.searchParams.get('dir');
-    const books = parseList(url.searchParams.get('books'));
-    const topicIds = parseList(url.searchParams.get('topicIds'));
-    const sageIds = parseList(url.searchParams.get('sageIds'));
-    const searchInContent = isBool(url.searchParams.get('searchInContent'));
-    const isTableMode =
-      sortRaw !== null ||
-      dirRaw !== null ||
-      books !== undefined ||
-      topicIds !== undefined ||
-      sageIds !== undefined ||
-      searchInContent;
-
-    if (!isTableMode) {
-      const articles = await listArticles({ cursor, limit, search });
-      return apiSuccess(toPaginated(articles, limit));
-    }
-
-    let sort: ArticleSortColumn | undefined;
-    let dir: SortDir | undefined;
-    if (sortRaw) {
-      const parsed = sortSchema.safeParse(sortRaw);
-      if (!parsed.success) return ApiErrors.badRequest('Invalid sort column');
-      sort = parsed.data;
-    }
-    if (dirRaw) {
-      const parsed = dirSchema.safeParse(dirRaw);
-      if (!parsed.success) return ApiErrors.badRequest('Invalid sort direction');
-      dir = parsed.data;
-    }
-
-    // Cursor in table mode is just the offset as a string.
-    const offset = cursor ? Math.max(parseInt(cursor, 10) || 0, 0) : 0;
-    const safeLimit = Math.min(Math.max(limit, 1), MAX_PAGE_SIZE) || DEFAULT_PAGE_SIZE;
-
-    const { items, total } = await listArticlesForTable({
-      offset,
-      limit: safeLimit,
-      search,
-      searchInContent,
-      sort,
-      dir,
-      books,
-      topicIds,
-      sageIds,
-    });
-
-    const nextOffset = offset + items.length;
-    const nextCursor = nextOffset < total ? String(nextOffset) : null;
-
-    return apiSuccess({ items, nextCursor, total });
-  } catch {
-    return ApiErrors.internal();
+  // Autocomplete callers send none of the table parameters and page by id.
+  if (!TABLE_PARAMS.some((name) => url.searchParams.get(name))) {
+    return apiSuccess(toPaginated(await listArticles({ cursor, limit, search }), limit));
   }
-}
+
+  // The table can be sorted by any column, so its cursor is an offset.
+  const offset = Math.max(Number.parseInt(cursor ?? '', 10) || 0, 0);
+  const { items, total } = await listArticlesForTable({
+    offset,
+    limit,
+    search,
+    searchInContent: ['1', 'true'].includes(url.searchParams.get('searchInContent') ?? ''),
+    sort: parseQueryParam(url, 'sort', z.enum(SORT_COLUMNS)),
+    dir: parseQueryParam(url, 'dir', z.enum(SORT_DIRS)),
+    books: parseList(url, 'books'),
+    topicIds: parseList(url, 'topicIds'),
+    sageIds: parseList(url, 'sageIds'),
+    sourceRefs: await resolveSourceRefs(parseList(url, 'sourceIds')),
+  });
+
+  const nextOffset = offset + items.length;
+  return apiSuccess({
+    items,
+    nextCursor: items.length > 0 && nextOffset < total ? String(nextOffset) : null,
+    total,
+  });
+});

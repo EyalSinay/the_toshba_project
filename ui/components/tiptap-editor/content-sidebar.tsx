@@ -1,146 +1,169 @@
 'use client';
 
-import type { Editor } from '@tiptap/core';
-import { TopicsSidebar } from './topics-sidebar';
-import { SagesSidebar } from './sages-sidebar';
-import { SourcesSidebar, type SidebarBodySource } from './sources-sidebar';
-import { ReferencesSidebar } from './references-sidebar';
-import type { SnapshotTag, ReferenceTag } from '@/ui/hooks/use-editor-state';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 import {
-  deriveAbstractTopics,
-  deriveAbstractSages,
-  deriveAbstractSources,
-  deriveAbstractReferences,
-  deriveBodyTopics,
-  deriveBodySages,
-  deriveBodySources,
-  deriveBodyReferences,
-  deriveSourceNumbers,
-} from '@/lib/derive-abstract-entries';
+  citationNumbersByKey,
+  missingSourceNotes,
+  splitSnapshot,
+  type Snapshot,
+  type SourceEntry,
+} from '@/domain/content/snapshot';
+import { SourceTooltip } from './source-tooltip';
 
-type EditableProps = {
-  readOnly?: false;
-  editor: Editor | null;
-  bodyTopics: SnapshotTag[];
-  bodySages: SnapshotTag[];
-  bodySources: SidebarBodySource[];
-  bodyReferences: ReferenceTag[];
-  abstractTopics: SnapshotTag[];
-  abstractSages: SnapshotTag[];
-  abstractSources: SnapshotTag[];
-  abstractReferences: ReferenceTag[];
-  onRemoveAbstractTopic: (id: string) => void;
-  onRemoveAbstractSage: (id: string) => void;
-  onRemoveAbstractSource: (id: string) => void;
-  onRemoveAbstractReference: (articleId: string) => void;
-};
+/** Removes an entry both from the text and from the lists. */
+export type RemoveEntry = (kind: keyof Snapshot, id: string) => void;
 
-type ReadOnlyProps = {
-  readOnly: true;
-  snapshot: {
-    topicsSnapshot: unknown;
-    sagesSnapshot: unknown;
-    sourcesSnapshot: unknown;
-    referencesSnapshot: unknown;
-  };
+interface ContentSidebarProps {
   content: unknown;
-};
+  snapshot: { [K in keyof Snapshot]?: unknown };
+  /** Given in an editor only. */
+  onRemove?: RemoveEntry;
+}
 
-type ContentSidebarProps = EditableProps | ReadOnlyProps;
+/** The sources, topics, references and sages of a document. */
+export function ContentSidebar({ content, snapshot, onRemove }: ContentSidebarProps) {
+  const { body, abstract } = splitSnapshot(snapshot, content);
+  const numbers = citationNumbersByKey(content);
+  const missing = missingSourceNotes(content);
 
-export function ContentSidebar(props: ContentSidebarProps) {
-  const isReadOnly = props.readOnly === true;
-
-  const derived = props.readOnly
-    ? (() => {
-        const numbers = deriveSourceNumbers(props.content);
-        return {
-          bodyTopics: deriveBodyTopics(props.snapshot.topicsSnapshot, props.content),
-          abstractTopics: deriveAbstractTopics(
-            props.snapshot.topicsSnapshot,
-            props.content,
-          ),
-          bodySages: deriveBodySages(props.snapshot.sagesSnapshot, props.content),
-          abstractSages: deriveAbstractSages(
-            props.snapshot.sagesSnapshot,
-            props.content,
-          ),
-          bodySources: deriveBodySources(props.snapshot.sourcesSnapshot, props.content).map(
-            (s): SidebarBodySource => ({
-              id: s.id,
-              label: s.label,
-              number: numbers.get(s.id),
-            }),
-          ),
-          abstractSources: deriveAbstractSources(
-            props.snapshot.sourcesSnapshot,
-            props.content,
-          ),
-          bodyReferences: deriveBodyReferences(
-            props.snapshot.referencesSnapshot,
-            props.content,
-          ),
-          abstractReferences: deriveAbstractReferences(
-            props.snapshot.referencesSnapshot,
-            props.content,
-          ),
-        };
-      })()
-    : {
-        bodyTopics: props.bodyTopics,
-        abstractTopics: props.abstractTopics,
-        bodySages: props.bodySages,
-        abstractSages: props.abstractSages,
-        bodySources: props.bodySources,
-        abstractSources: props.abstractSources,
-        bodyReferences: props.bodyReferences,
-        abstractReferences: props.abstractReferences,
-      };
-
-  const hasAnyContent =
-    derived.bodyTopics.length > 0 ||
-    derived.abstractTopics.length > 0 ||
-    derived.bodySages.length > 0 ||
-    derived.abstractSages.length > 0 ||
-    derived.bodySources.length > 0 ||
-    derived.abstractSources.length > 0 ||
-    derived.bodyReferences.length > 0 ||
-    derived.abstractReferences.length > 0;
-
-  if (!hasAnyContent) return null;
-
-  const editor = isReadOnly ? null : props.editor;
+  const removeFrom = (kind: keyof Snapshot) => onRemove && ((id: string) => onRemove(kind, id));
+  const sourceProps = {
+    className: 'bg-amber-50 text-amber-900',
+    onRemove: removeFrom('sourcesSnapshot'),
+  };
 
   return (
-    <div className="space-y-4">
-      <SourcesSidebar
-        editor={editor}
-        bodySources={derived.bodySources}
-        abstractSources={derived.abstractSources}
-        onDeleteAbstract={isReadOnly ? undefined : props.onRemoveAbstractSource}
-        readOnly={isReadOnly}
+    <div className="space-y-5 empty:hidden">
+      <EntryList
+        {...sourceProps}
+        title="מקורות"
+        entries={body.sourcesSnapshot
+          .map((source) => ({ number: numbers.get(source.id) ?? 0, source }))
+          .sort((a, b) => a.number - b.number)
+          .map(({ number, source }) => ({
+            id: source.id,
+            name: source.label,
+            label: <SourceLabel source={source} number={number} />,
+          }))}
       />
-      <TopicsSidebar
-        editor={editor}
-        bodyTopics={derived.bodyTopics}
-        abstractTopics={derived.abstractTopics}
-        onDeleteAbstract={isReadOnly ? undefined : props.onRemoveAbstractTopic}
-        readOnly={isReadOnly}
+      <EntryList
+        {...sourceProps}
+        title="מקורות חסרים"
+        onRemove={undefined}
+        entries={missing.map(({ number, text }) => ({
+          id: String(number),
+          name: text,
+          label: `[${number}] ${text}`,
+        }))}
       />
-      <ReferencesSidebar
-        editor={editor}
-        bodyReferences={derived.bodyReferences}
-        abstractReferences={derived.abstractReferences}
-        onDeleteAbstract={isReadOnly ? undefined : props.onRemoveAbstractReference}
-        readOnly={isReadOnly}
+      <EntryList
+        {...sourceProps}
+        title="מקורות נוספים"
+        entries={abstract.sourcesSnapshot.map((source) => ({
+          id: source.id,
+          name: source.label,
+          label: <SourceLabel source={source} />,
+        }))}
       />
-      <SagesSidebar
-        editor={editor}
-        bodySages={derived.bodySages}
-        abstractSages={derived.abstractSages}
-        onDeleteAbstract={isReadOnly ? undefined : props.onRemoveAbstractSage}
-        readOnly={isReadOnly}
+      <EntryList
+        title="נושאים"
+        className="bg-blue-50 text-blue-900"
+        onRemove={removeFrom('topicsSnapshot')}
+        entries={[
+          ...body.topicsSnapshot.map(({ id, text }) => ({ id, name: text })),
+          ...abstract.topicsSnapshot.map(({ id, text }) => ({ id, name: text, isAbstract: true })),
+        ]}
+      />
+      <EntryList
+        title="הפניות"
+        className="bg-indigo-50 text-indigo-900"
+        onRemove={removeFrom('referencesSnapshot')}
+        entries={[
+          ...body.referencesSnapshot.map((entry) => ({ ...entry, isAbstract: false })),
+          ...abstract.referencesSnapshot.map((entry) => ({ ...entry, isAbstract: true })),
+        ].map(({ articleId, slug, title, isAbstract }) => ({
+          id: articleId,
+          name: title,
+          isAbstract,
+          label: (
+            <Link
+              href={`/articles/${slug}`}
+              // Leaving the editor would interrupt the writing.
+              target={onRemove ? '_blank' : undefined}
+              className="hover:underline"
+            >
+              {title}
+            </Link>
+          ),
+        }))}
+      />
+      <EntryList
+        title="חכמים"
+        className="bg-green-50 text-green-900"
+        onRemove={removeFrom('sagesSnapshot')}
+        entries={[
+          ...body.sagesSnapshot.map(({ id, text }) => ({ id, name: text })),
+          ...abstract.sagesSnapshot.map(({ id, text }) => ({ id, name: text, isAbstract: true })),
+        ]}
       />
     </div>
+  );
+}
+
+function SourceLabel({ source, number }: { source: SourceEntry; number?: number }) {
+  return (
+    <SourceTooltip range={source} focusable>
+      {number !== undefined && <span className="font-medium">[{number}] </span>}
+      {source.label}
+    </SourceTooltip>
+  );
+}
+
+interface Entry {
+  id: string;
+  name: string;
+  /** What to show, when it's more than the name. */
+  label?: ReactNode;
+  /** Attached to the document without being mentioned in its text. */
+  isAbstract?: boolean;
+}
+
+interface EntryListProps {
+  title: string;
+  className: string;
+  entries: Entry[];
+  onRemove?: (id: string) => void;
+}
+
+function EntryList({ title, className, entries, onRemove }: EntryListProps) {
+  if (entries.length === 0) return null;
+  return (
+    <section>
+      <h2 className="mb-1.5 text-sm font-medium text-gray-700">{title}</h2>
+      <ul className="space-y-1">
+        {entries.map(({ id, name, label, isAbstract }) => (
+          <li
+            key={id}
+            className={`flex items-start justify-between gap-2 rounded px-2 py-1 text-sm ${className}`}
+          >
+            <span className="min-w-0 break-words">
+              {label ?? name}
+              {isAbstract && <span className="text-xs text-gray-600"> [רקע]</span>}
+            </span>
+            {onRemove && (
+              <button
+                type="button"
+                className="shrink-0 px-1 text-gray-600 hover:text-red-700"
+                aria-label={`הסרת ${name}`}
+                onClick={() => onRemove(id)}
+              >
+                ×
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

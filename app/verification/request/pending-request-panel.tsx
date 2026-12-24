@@ -1,73 +1,46 @@
-'use client';
-
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { formatHebrewDateTime } from '@/lib/hebrew-dates';
+import { ActionButton } from '@/ui/components/action-button';
 
-interface Props {
+interface PendingRequestPanelProps {
   requestId: string;
   verifierName: string;
   message: string;
-  createdAt: string;
+  createdAt: Date;
 }
 
-export function PendingRequestPanel({ requestId, verifierName, message, createdAt }: Props) {
-  const router = useRouter();
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  async function handleCancel() {
-    if (!confirm('לבטל את בקשת האימות? תוכל לשלוח בקשה חדשה לאחר הביטול.')) return;
-    setError('');
-    setSubmitting(true);
-    try {
-      const res = await fetch(`/api/verification-requests/${requestId}`, { method: 'DELETE' });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(json.error?.message ?? 'אירעה שגיאה');
-        return;
-      }
-      router.refresh();
-    } catch {
-      setError('אירעה שגיאה');
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const created = formatHebrewDateTime(createdAt);
-
+export function PendingRequestPanel({
+  requestId,
+  verifierName,
+  message,
+  createdAt,
+}: PendingRequestPanelProps) {
   return (
-    <div className="space-y-4 rounded-md border border-amber-200 bg-amber-50 p-4">
-      <div>
-        <p className="text-sm text-amber-900">בקשת אימות ממתינה.</p>
-      </div>
-      <div className="space-y-2 text-sm text-gray-700">
+    <section className="card space-y-4 p-6 text-sm">
+      <p className="alert alert-warning">הבקשה נשלחה וממתינה לתשובת המאמת.</p>
+      <dl className="space-y-2">
         <div>
-          <span className="font-medium">מאמת:</span> {verifierName}
+          <dt className="inline font-medium">מאמת: </dt>
+          <dd className="inline">{verifierName}</dd>
         </div>
         <div>
-          <span className="font-medium">נשלחה:</span> {created}
+          <dt className="inline font-medium">נשלחה: </dt>
+          <dd className="inline">{formatHebrewDateTime(createdAt)}</dd>
         </div>
         <div>
-          <span className="font-medium">הודעה:</span>
-          <p className="mt-1 whitespace-pre-wrap rounded bg-white p-2 text-gray-800">{message}</p>
+          <dt className="font-medium">הודעה:</dt>
+          <dd className="mt-1 whitespace-pre-wrap rounded-md bg-gray-50 p-3">{message}</dd>
         </div>
-      </div>
-
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={handleCancel}
-          disabled={submitting}
-          className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-        >
-          {submitting ? 'מבטל...' : 'בטל בקשה'}
-        </button>
-        <p className="self-center text-xs text-gray-500">או המתן עד שהמאמת יענה על הבקשה.</p>
-      </div>
-    </div>
+      </dl>
+      <ActionButton
+        label="בטל בקשה"
+        className="btn btn-danger-soft"
+        request={{ url: `/api/verification-requests/${requestId}`, method: 'DELETE' }}
+        confirm={{
+          title: 'ביטול בקשת האימות',
+          message: 'לבטל את הבקשה? לאחר הביטול אפשר לשלוח בקשה חדשה.',
+          variant: 'danger',
+        }}
+      />
+    </section>
   );
 }

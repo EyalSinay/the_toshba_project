@@ -1,41 +1,38 @@
-import { promises as fs } from 'fs';
-import path from 'path';
+import { conflict, forbidden, notFound } from '@/domain/errors';
 import type { DomainUser } from '@/domain/types';
-import { findImageById, deleteImage as dbDelete } from '@/db/image-repository';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { deleteImage, findImageById } from '@/db/image-repository';
+import { lockImage } from '@/db/locks';
+import { withTransaction } from '@/db/prisma';
+import { removeStoredImage } from '@/lib/image-storage';
 
 export interface DeleteImageInput {
   user: DomainUser;
   imageId: string;
 }
 
-export async function deleteUserImage(input: DeleteImageInput): Promise<void> {
-  const image = await findImageById(input.imageId);
-  if (!image) throw new Error('Image not found');
+export async function deleteUserImage({ user, imageId }: DeleteImageInput): Promise<void> {
+  const url = await withTransaction(async () => {
+    await lockImage(imageId);
+    const image = await findImageById(imageId);
+    if (!image) throw notFound('התמונה לא נמצאה');
+    if (image.uploadedByUserId !== user.id) {
+      throw forbidden('רק מי שהעלה את התמונה יכול למחוק אותה');
+    }
+    if (image.status !== 'PendingApproval') {
+      throw conflict('ניתן למחוק רק תמונה שממתינה לאישור');
+    }
 
-  if (image.uploadedByUserId !== input.user.id) {
-    throw new Error('Only the image uploader can delete it');
-  }
-
-  if (image.status !== 'PendingApproval') {
-    throw new Error('Only pending images can be deleted');
-  }
-
-  // Delete file from filesystem
-  try {
-    const filePath = path.join(process.cwd(), 'public', image.url);
-    await fs.unlink(filePath);
-  } catch {
-    // File may already be missing — continue with DB cleanup
-  }
-
-  await dbDelete(input.imageId);
-
-  await createAuditLog({
-    action: 'IMAGE_DELETED',
-    entityType: 'Image',
-    entityId: input.imageId,
-    userId: input.user.id,
-    metadata: { revisionId: image.revisionId },
+    await deleteImage(imageId);
+    await createAuditLog({
+      action: 'IMAGE_DELETED',
+      entityType: 'Image',
+      entityId: imageId,
+      userId: user.id,
+      metadata: { revisionId: image.revisionId },
+    });
+    return image.url;
   });
+  // Only after the commit, so a rolled-back delete never loses the file.
+  await removeStoredImage(url);
 }

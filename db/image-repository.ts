@@ -1,5 +1,5 @@
-import { prisma } from './prisma';
-import type { ImageStatus } from '@/db/generated/prisma/enums';
+import { db } from './prisma';
+import type { ImageStatus, RevisionStatus } from '@/db/generated/prisma/enums';
 
 export interface DbImage {
   id: string;
@@ -9,7 +9,7 @@ export interface DbImage {
   status: ImageStatus;
   createdAt: Date;
   uploadedBy: { id: string; name: string };
-  revision: { id: string; title: string };
+  revision: { id: string; title: string; status: RevisionStatus };
 }
 
 const IMAGE_SELECT = {
@@ -20,34 +20,29 @@ const IMAGE_SELECT = {
   status: true,
   createdAt: true,
   uploadedBy: { select: { id: true, name: true } },
-  revision: { select: { id: true, title: true } },
+  revision: { select: { id: true, title: true, status: true } },
+} as const;
+
+/** Drafts are private, so their images reach the reviewers once submitted. */
+const AWAITING_REVIEW = {
+  status: 'PendingApproval',
+  revision: { status: { not: 'Draft' } },
 } as const;
 
 export async function findImageById(id: string): Promise<DbImage | null> {
-  return prisma.image.findUnique({ where: { id }, select: IMAGE_SELECT });
+  return db().image.findUnique({ where: { id }, select: IMAGE_SELECT });
 }
 
 export async function listPendingImages(): Promise<DbImage[]> {
-  return prisma.image.findMany({
-    where: { status: 'PendingApproval' },
+  return db().image.findMany({
+    where: AWAITING_REVIEW,
     select: IMAGE_SELECT,
     orderBy: { createdAt: 'desc' },
   });
 }
 
-export async function listImages(opts: { status?: ImageStatus } = {}): Promise<DbImage[]> {
-  return prisma.image.findMany({
-    where: opts.status ? { status: opts.status } : {},
-    select: IMAGE_SELECT,
-    orderBy: { createdAt: 'desc' },
-  });
-}
-
-export async function updateImageStatus(
-  id: string,
-  status: ImageStatus,
-): Promise<DbImage> {
-  return prisma.image.update({
+export async function updateImageStatus(id: string, status: ImageStatus): Promise<DbImage> {
+  return db().image.update({
     where: { id },
     data: { status },
     select: IMAGE_SELECT,
@@ -55,7 +50,7 @@ export async function updateImageStatus(
 }
 
 export async function countPendingImages(): Promise<number> {
-  return prisma.image.count({ where: { status: 'PendingApproval' } });
+  return db().image.count({ where: AWAITING_REVIEW });
 }
 
 export async function createImage(data: {
@@ -63,7 +58,7 @@ export async function createImage(data: {
   url: string;
   uploadedByUserId: string;
 }): Promise<DbImage> {
-  return prisma.image.create({
+  return db().image.create({
     data: {
       revisionId: data.revisionId,
       url: data.url,
@@ -75,7 +70,7 @@ export async function createImage(data: {
 }
 
 export async function listImagesByRevision(revisionId: string): Promise<DbImage[]> {
-  return prisma.image.findMany({
+  return db().image.findMany({
     where: { revisionId },
     select: IMAGE_SELECT,
     orderBy: { createdAt: 'desc' },
@@ -83,5 +78,15 @@ export async function listImagesByRevision(revisionId: string): Promise<DbImage[
 }
 
 export async function deleteImage(id: string): Promise<void> {
-  await prisma.image.delete({ where: { id } });
+  await db().image.delete({ where: { id } });
+}
+
+export async function listImageRecords(
+  ids: string[],
+): Promise<Array<Pick<DbImage, 'id' | 'url' | 'status'>>> {
+  if (ids.length === 0) return [];
+  return db().image.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, url: true, status: true },
+  });
 }

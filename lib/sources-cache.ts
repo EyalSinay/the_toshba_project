@@ -1,26 +1,24 @@
-import { listSources, type DbSource } from '@/db/source-repository';
+import { listDistinctBooks, listSources } from '@/db/source-repository';
+import { createMemoryCache } from './memory-cache';
 
-// In-process memory cache. We don't use Next.js `unstable_cache` because the
-// serialized sources table exceeds its 2MB per-entry limit (table is ~10MB).
-// One copy per server worker; cleared on POST /api/sources and via the admin
-// reset endpoint.
-let cached: DbSource[] | null = null;
-let inFlight: Promise<DbSource[]> | null = null;
+// Kept in memory rather than in Next's data cache: the serialized sources table
+// is about 10MB, above that cache's 2MB limit per entry.
+const sources = createMemoryCache(listSources);
+const books = createMemoryCache(listDistinctBooks);
+const sourcePaths = createMemoryCache(
+  async () => new Set((await sources.get()).map((source) => source.path)),
+);
 
-export async function getCachedSources(): Promise<DbSource[]> {
-  if (cached) return cached;
-  if (inFlight) return inFlight;
-  inFlight = listSources().then((rows) => {
-    cached = rows;
-    inFlight = null;
-    return rows;
-  });
-  return inFlight;
+export const getCachedSources = sources.get;
+export const getCachedBooks = books.get;
+
+export async function isKnownSourcePath(path: string): Promise<boolean> {
+  return (await sourcePaths.get()).has(path);
 }
 
+/** Books and paths derive from the sources, so everything is cleared together. */
 export function invalidateSourcesCache(): void {
-  cached = null;
-  inFlight = null;
+  sources.invalidate();
+  books.invalidate();
+  sourcePaths.invalidate();
 }
-
-export { type DbSource };

@@ -1,4 +1,4 @@
-import { prisma } from './prisma';
+import { db } from './prisma';
 
 export interface DbMissingSource {
   id: string;
@@ -24,15 +24,7 @@ export async function createMissingSource(data: {
   text: string;
   createdByUserId: string;
 }): Promise<DbMissingSource> {
-  return prisma.missingSources.create({ data, select: SELECT_FIELDS });
-}
-
-export async function listMissingSourcesByRevision(revisionId: string): Promise<DbMissingSource[]> {
-  return prisma.missingSources.findMany({
-    where: { revisionId },
-    select: SELECT_FIELDS,
-    orderBy: { citationNumber: 'asc' },
-  });
+  return db().missingSources.create({ data, select: SELECT_FIELDS });
 }
 
 export interface DbMissingSourceWithContext {
@@ -50,11 +42,13 @@ export interface DbMissingSourceWithContext {
   };
 }
 
-export async function listAllMissingSources(opts: { limit?: number } = {}): Promise<
-  DbMissingSourceWithContext[]
-> {
+/** Leaves out drafts, which stay private to their owner even from admins. */
+export async function listAllMissingSources(
+  opts: { limit?: number } = {},
+): Promise<DbMissingSourceWithContext[]> {
   const limit = opts.limit ?? 200;
-  return prisma.missingSources.findMany({
+  return db().missingSources.findMany({
+    where: { revision: { status: { not: 'Draft' } } },
     select: {
       id: true,
       revisionId: true,

@@ -1,158 +1,145 @@
-import { prisma } from '@/db/prisma';
 import { generateSlug, resolveSlugConflict } from '@/domain/article/slug';
+import { extractMinBookAndSourceIndex } from '@/domain/article/snapshot-stats';
 import { getCompetingRevisionPolicy } from '@/domain/revision/approval';
 import {
-  updateRevisionStatus,
+  createArticle,
+  listSlugsStartingWith,
+  updateArticleCurrentRevision,
+} from '@/db/article-repository';
+import { createAuditLog } from '@/db/audit-log-repository';
+import { lockSlugGeneration } from '@/db/locks';
+import { createNotification } from '@/db/notification-repository';
+import {
   linkRevisionToArticle,
-  listPendingRevisionsByArticle,
   listDraftRevisionsByArticle,
+  listPendingRevisionsByArticle,
+  updateRevisionStatus,
   type DbRevision,
 } from '@/db/revision-repository';
-import {
-  findPendingRequestByRevision,
-  updateMinorChangeRequestStatus,
-} from '@/db/minor-change-repository';
-import { createArticle, updateArticleCurrentRevision } from '@/db/article-repository';
-import { createAuditLog } from '@/db/audit-log-repository';
-import { createNotification } from '@/db/notification-repository';
-import { extractMinSourceIndex } from '@/domain/article/snapshot-stats';
+import { closePendingMinorChange } from './_close-pending-minor-change';
 
 export interface PerformApprovalInput {
+  /** Must be Pending, and locked by the caller's transaction. */
   revision: DbRevision;
-  approvedByUserId: string;
+  /** The approving admin, or the user whose agreement reached the threshold. */
+  actingUserId: string;
+  trigger: 'manual' | 'agreement_threshold';
   isMinorChange: boolean;
 }
 
 /**
- * Internal helper that performs all approval side-effects.
- * Shared by auto-approval (from create-agreement) and admin approval.
- *
- * Runs inside a prisma.$transaction to ensure atomicity.
+ * All side-effects of an approval, shared by manual and automatic approval.
+ * Must run inside `withTransaction`, after `lockRevisionAndArticle`.
  */
 export async function performApproval(input: PerformApprovalInput): Promise<void> {
-  const { revision, approvedByUserId, isMinorChange } = input;
+  const { revision, actingUserId, trigger, isMinorChange } = input;
 
-  await prisma.$transaction(async () => {
-    // Race guard: check status hasn't changed
-    const current = await prisma.articleRevision.findUnique({
-      where: { id: revision.id },
-      select: { status: true },
+  await updateRevisionStatus(revision.id, 'Approved');
+  // An approved revision is immutable, so its open minor change can't be applied.
+  await closePendingMinorChange(revision.id);
+
+  const articleId = await publishToArticle(revision);
+
+  if (getCompetingRevisionPolicy(isMinorChange) === 'reject') {
+    await closeCompetingRevisions({
+      competing: await listPendingRevisionsByArticle(articleId),
+      approvedRevisionId: revision.id,
+      actingUserId,
+      status: 'Rejected',
+      auditAction: 'REVISION_AUTO_REJECTED',
+      notificationType: 'REVISION_REJECTED',
+      message: 'הגרסה שלך נדחתה כיוון שגרסה מתחרה אושרה',
     });
-    if (!current || current.status !== 'Pending') return;
-
-    // 1. Mark revision as Approved
-    await updateRevisionStatus(revision.id, 'Approved');
-
-    let articleId = revision.articleId;
-    const minSourceIndex = extractMinSourceIndex(revision.snapshot.sourcesSnapshot);
-
-    // 2. Create or update article
-    if (!articleId) {
-      // New article: generate slug and create
-      const baseSlug = generateSlug(revision.title);
-      const existingRows = await prisma.article.findMany({
-        where: { slug: { startsWith: baseSlug } },
-        select: { slug: true },
-      });
-      const existingSlugs = new Set(existingRows.map((r) => r.slug));
-      const slug = resolveSlugConflict(baseSlug, existingSlugs);
-
-      const article = await createArticle({
-        title: revision.title,
-        slug,
-        currentRevisionId: revision.id,
-        snapshotId: revision.snapshotId,
-        createdByUserId: revision.createdByUserId,
-        minSourceIndex,
-      });
-      articleId = article.id;
-
-      // Link the revision to the newly created article
-      await linkRevisionToArticle(revision.id, articleId);
-    } else {
-      // Existing article: update current revision + snapshot + title
-      await updateArticleCurrentRevision(
-        articleId,
-        revision.id,
-        revision.snapshotId,
-        revision.title,
-        minSourceIndex,
-      );
-    }
-
-    // 3. Handle competing revisions
-    const policy = getCompetingRevisionPolicy(isMinorChange);
-    if (policy === 'reject' && articleId) {
-      const competing = await listPendingRevisionsByArticle(articleId);
-      for (const comp of competing) {
-        if (comp.id === revision.id) continue;
-        await updateRevisionStatus(comp.id, 'Rejected');
-        // Reject any pending MCR for the competing revision
-        const compMcr = await findPendingRequestByRevision(comp.id);
-        if (compMcr) {
-          await updateMinorChangeRequestStatus(compMcr.id, 'Rejected', approvedByUserId);
-        }
-        await createAuditLog({
-          action: 'REVISION_AUTO_REJECTED',
-          entityType: 'ArticleRevision',
-          entityId: comp.id,
-          userId: approvedByUserId,
-          metadata: { reason: 'competing_revision_approved', approvedRevisionId: revision.id },
-        });
-        await createNotification({
-          userId: comp.createdByUserId,
-          type: 'REVISION_REJECTED',
-          entityType: 'ArticleRevision',
-          entityId: comp.id,
-          message: 'הגרסה שלך נדחתה כיוון שגרסה מתחרה אושרה',
-        });
-      }
-    }
-
-    // 3b. Obsolete competing Draft revisions
-    if (articleId) {
-      const drafts = await listDraftRevisionsByArticle(articleId);
-      for (const draft of drafts) {
-        if (draft.id === revision.id) continue;
-        await updateRevisionStatus(draft.id, 'Obsolete');
-        // Reject any pending MCR for the draft
-        const draftMcr = await findPendingRequestByRevision(draft.id);
-        if (draftMcr) {
-          await updateMinorChangeRequestStatus(draftMcr.id, 'Rejected', approvedByUserId);
-        }
-        await createAuditLog({
-          action: 'REVISION_OBSOLETED',
-          entityType: 'ArticleRevision',
-          entityId: draft.id,
-          userId: approvedByUserId,
-          metadata: { reason: 'competing_revision_approved', approvedRevisionId: revision.id },
-        });
-        await createNotification({
-          userId: draft.createdByUserId,
-          type: 'REVISION_OBSOLETED',
-          entityType: 'ArticleRevision',
-          entityId: draft.id,
-          message: 'הטיוטה שלך הפכה למיושנת כיוון שגרסה מתחרה אושרה',
-        });
-      }
-    }
-
-    // 4. Audit log
-    await createAuditLog({
-      action: 'REVISION_APPROVED',
-      entityType: 'ArticleRevision',
-      entityId: revision.id,
-      userId: approvedByUserId,
-      metadata: { articleId, isMinorChange },
-    });
-
-    // 5. Notify revision author
-    await createNotification({
-      userId: revision.createdByUserId,
-      type: 'REVISION_APPROVED',
-      entityType: 'ArticleRevision',
-      entityId: revision.id,
-      message: 'הגרסה שלך אושרה',
-    });
+  }
+  await closeCompetingRevisions({
+    competing: await listDraftRevisionsByArticle(articleId),
+    approvedRevisionId: revision.id,
+    actingUserId,
+    status: 'Obsolete',
+    auditAction: 'REVISION_OBSOLETED',
+    notificationType: 'REVISION_OBSOLETED',
+    message: 'הטיוטה שלך הפכה למיושנת כיוון שגרסה מתחרה אושרה',
   });
+
+  await createAuditLog({
+    action: 'REVISION_APPROVED',
+    entityType: 'ArticleRevision',
+    entityId: revision.id,
+    userId: actingUserId,
+    metadata: { articleId, isMinorChange, trigger },
+  });
+  await createNotification({
+    userId: revision.createdByUserId,
+    type: 'REVISION_APPROVED',
+    entityType: 'ArticleRevision',
+    entityId: revision.id,
+    message: 'הגרסה שלך אושרה',
+  });
+}
+
+/** Makes the revision its article's current one, creating the article if needed. */
+async function publishToArticle(revision: DbRevision): Promise<string> {
+  const { minBookIndex, minStartSourceIndex } = extractMinBookAndSourceIndex(
+    revision.snapshot.sourcesSnapshot,
+  );
+
+  if (revision.articleId) {
+    await updateArticleCurrentRevision(
+      revision.articleId,
+      revision.id,
+      revision.snapshotId,
+      revision.title,
+      minBookIndex,
+      minStartSourceIndex,
+    );
+    return revision.articleId;
+  }
+
+  await lockSlugGeneration();
+  const baseSlug = generateSlug(revision.title);
+  const slug = resolveSlugConflict(baseSlug, new Set(await listSlugsStartingWith(baseSlug)));
+  const article = await createArticle({
+    title: revision.title,
+    slug,
+    currentRevisionId: revision.id,
+    snapshotId: revision.snapshotId,
+    createdByUserId: revision.createdByUserId,
+    minBookIndex,
+    minStartSourceIndex,
+  });
+  await linkRevisionToArticle(revision.id, article.id);
+  return article.id;
+}
+
+async function closeCompetingRevisions(input: {
+  competing: DbRevision[];
+  approvedRevisionId: string;
+  actingUserId: string;
+  status: 'Rejected' | 'Obsolete';
+  auditAction: string;
+  notificationType: string;
+  message: string;
+}): Promise<void> {
+  for (const competitor of input.competing) {
+    if (competitor.id === input.approvedRevisionId) continue;
+    await updateRevisionStatus(competitor.id, input.status);
+    await closePendingMinorChange(competitor.id);
+    await createAuditLog({
+      action: input.auditAction,
+      entityType: 'ArticleRevision',
+      entityId: competitor.id,
+      userId: input.actingUserId,
+      metadata: {
+        reason: 'competing_revision_approved',
+        approvedRevisionId: input.approvedRevisionId,
+      },
+    });
+    await createNotification({
+      userId: competitor.createdByUserId,
+      type: input.notificationType,
+      entityType: 'ArticleRevision',
+      entityId: competitor.id,
+      message: input.message,
+    });
+  }
 }

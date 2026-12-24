@@ -1,12 +1,20 @@
-import type { DomainUser, RevisionStatus } from '@/domain/types';
+import { conflict } from '@/domain/errors';
 import { canRequestMinorChange } from '@/domain/minor-change/rules';
-import { findRevisionById } from '@/db/revision-repository';
+import { canContribute } from '@/domain/permissions/rules';
+import { assertAllowed, type DomainUser } from '@/domain/types';
+import { createAuditLog } from '@/db/audit-log-repository';
+import { lockRevision } from '@/db/locks';
 import {
-  createMinorChangeRequest as dbCreate,
+  createMinorChangeRequest,
   findPendingRequestByRevision,
   type DbMinorChangeRequest,
 } from '@/db/minor-change-repository';
-import { createAuditLog } from '@/db/audit-log-repository';
+import { withTransaction } from '@/db/prisma';
+import {
+  assertRevisionVisible,
+  loadRevision,
+  toDomainRevision,
+} from '@/application/revision/_load-revision';
 
 export interface RequestMinorChangeInput {
   user: DomainUser;
@@ -20,40 +28,33 @@ export interface RequestMinorChangeInput {
 export async function requestMinorChange(
   input: RequestMinorChangeInput,
 ): Promise<DbMinorChangeRequest> {
-  const revision = await findRevisionById(input.revisionId);
-  if (!revision) throw new Error('Revision not found');
+  const { user, revisionId } = input;
+  assertAllowed(canContribute(user.status));
 
-  const domainRevision = {
-    id: revision.id,
-    articleId: revision.articleId,
-    status: revision.status as RevisionStatus,
-    createdByUserId: revision.createdByUserId,
-  };
+  return withTransaction(async () => {
+    await lockRevision(revisionId);
+    const revision = await loadRevision(revisionId);
+    assertRevisionVisible(revision, user.id);
+    assertAllowed(canRequestMinorChange(user, toDomainRevision(revision)));
+    if (await findPendingRequestByRevision(revisionId)) {
+      throw conflict('כבר קיימת בקשה ממתינה לשינוי מינורי בגרסה הזאת');
+    }
 
-  const guard = canRequestMinorChange(input.user, domainRevision);
-  if (!guard.success) throw new Error(guard.error);
-
-  const existing = await findPendingRequestByRevision(input.revisionId);
-  if (existing) {
-    throw new Error('A pending minor change request already exists for this revision');
-  }
-
-  const request = await dbCreate({
-    revisionId: input.revisionId,
-    requestingUserId: input.user.id,
-    message: input.message,
-    title: input.title,
-    content: input.content,
-    snapshotData: input.snapshotData,
+    const request = await createMinorChangeRequest({
+      revisionId,
+      requestingUserId: user.id,
+      message: input.message,
+      title: input.title,
+      content: input.content,
+      snapshotData: input.snapshotData,
+    });
+    await createAuditLog({
+      action: 'MINOR_CHANGE_REQUESTED',
+      entityType: 'MinorChangeRequest',
+      entityId: request.id,
+      userId: user.id,
+      metadata: { revisionId },
+    });
+    return request;
   });
-
-  await createAuditLog({
-    action: 'MINOR_CHANGE_REQUESTED',
-    entityType: 'MinorChangeRequest',
-    entityId: request.id,
-    userId: input.user.id,
-    metadata: { revisionId: input.revisionId },
-  });
-
-  return request;
 }

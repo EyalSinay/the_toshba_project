@@ -14,6 +14,10 @@ describe('slug generation', () => {
       expect(slug).toBe(slug.toLowerCase());
     });
 
+    it('falls back to a fixed slug when nothing can be transliterated', () => {
+      expect(generateSlug('!?')).toBe('article');
+    });
+
     it('replaces spaces with hyphens', () => {
       const slug = generateSlug('hello world test');
       expect(slug).toBe('hello-world-test');
@@ -55,7 +59,10 @@ describe('slug generation', () => {
     });
 
     it('handles large suffix numbers', () => {
-      const existing = new Set(['hello', ...Array.from({ length: 98 }, (_, i) => `hello-${i + 2}`)]);
+      const existing = new Set([
+        'hello',
+        ...Array.from({ length: 98 }, (_, i) => `hello-${i + 2}`),
+      ]);
       expect(resolveSlugConflict('hello', existing)).toBe('hello-100');
     });
   });

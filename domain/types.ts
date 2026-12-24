@@ -1,13 +1,20 @@
+import { AppError, type AppErrorKind } from './errors';
+
 // ─── Result Type ────────────────────────────────────────
 
-export type Result = { success: true } | { success: false; error: string };
+export type Result = { success: true } | { success: false; error: string; kind: AppErrorKind };
 
 export function ok(): Result {
   return { success: true };
 }
 
-export function fail(error: string): Result {
-  return { success: false, error };
+export function fail(error: string, kind: AppErrorKind = 'FORBIDDEN'): Result {
+  return { success: false, error, kind };
+}
+
+/** Turns a failed domain check into the AppError the API layer understands. */
+export function assertAllowed(result: Result): void {
+  if (!result.success) throw new AppError(result.kind, result.error);
 }
 
 // ─── Enums (pure TS, no Prisma imports) ─────────────────

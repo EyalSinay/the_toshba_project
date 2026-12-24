@@ -1,0 +1,11 @@
+.next
+node_modules
+db/generated
+playwright-report
+test-results
+public
+docs
+package-lock.json
+next-env.d.ts
+*.md
+*Temparticle.html

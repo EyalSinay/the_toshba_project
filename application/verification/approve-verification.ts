@@ -1,58 +1,41 @@
-import type { DomainUser, VerificationRequestStatus } from '@/domain/types';
-import { canVerify, validateVerificationTransition } from '@/domain/verification/rules';
-import { prisma } from '@/db/prisma';
-import {
-  findVerificationRequestById,
-  updateVerificationRequestStatus,
-  createUserVerification,
-} from '@/db/verification-repository';
-import { updateUserStatus } from '@/db/user-repository';
+import type { DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
 import { createNotification } from '@/db/notification-repository';
+import { withTransaction } from '@/db/prisma';
+import { updateUserStatus } from '@/db/user-repository';
+import {
+  createUserVerification,
+  updateVerificationRequestStatus,
+} from '@/db/verification-repository';
+import { lockRequestForVerifier } from './_load-request';
 
 export interface ApproveVerificationInput {
   requestId: string;
   actingUser: DomainUser;
 }
 
-export async function approveVerification(input: ApproveVerificationInput): Promise<void> {
-  const guard = canVerify(input.actingUser);
-  if (!guard.success) {
-    throw new Error(guard.error);
-  }
+export async function approveVerification({
+  requestId,
+  actingUser,
+}: ApproveVerificationInput): Promise<void> {
+  await withTransaction(async () => {
+    const { requestingUserId } = await lockRequestForVerifier(requestId, actingUser);
 
-  const request = await findVerificationRequestById(input.requestId);
-  if (!request) {
-    throw new Error('Verification request not found');
-  }
-  if (request.requestedVerifierId !== input.actingUser.id) {
-    throw new Error('Not authorized to act on this request');
-  }
-
-  const transition = validateVerificationTransition(
-    request.status as VerificationRequestStatus,
-    'Approved',
-  );
-  if (!transition.success) {
-    throw new Error(transition.error);
-  }
-
-  await prisma.$transaction(async () => {
-    await updateVerificationRequestStatus(input.requestId, 'Approved');
-    await updateUserStatus(request.requestingUserId, 'VerifiedUser');
-    await createUserVerification(request.requestingUserId, input.actingUser.id);
+    await updateVerificationRequestStatus(requestId, 'Approved');
+    await updateUserStatus(requestingUserId, 'VerifiedUser');
+    await createUserVerification(requestingUserId, actingUser.id);
     await createAuditLog({
       action: 'VERIFICATION_APPROVED',
       entityType: 'VerificationRequest',
-      entityId: input.requestId,
-      userId: input.actingUser.id,
-      metadata: { verifiedUserId: request.requestingUserId },
+      entityId: requestId,
+      userId: actingUser.id,
+      metadata: { verifiedUserId: requestingUserId },
     });
     await createNotification({
-      userId: request.requestingUserId,
+      userId: requestingUserId,
       type: 'VERIFICATION_APPROVED',
       entityType: 'VerificationRequest',
-      entityId: input.requestId,
+      entityId: requestId,
       message: 'בקשת האימות שלך אושרה',
     });
   });

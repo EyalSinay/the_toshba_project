@@ -1,21 +1,31 @@
-import type { DomainUser, RevisionStatus } from '@/domain/types';
 import { canAgree } from '@/domain/agreement/rules';
+import { conflict } from '@/domain/errors';
 import { shouldAutoApprove } from '@/domain/revision/approval';
-import { findRevisionById } from '@/db/revision-repository';
+import { assertTextUnchanged } from '@/domain/revision/text-version';
+import { assertAllowed, type DomainUser } from '@/domain/types';
 import {
-  createAgreement as dbCreateAgreement,
   countAgreementsByRevision,
+  createAgreement as insertAgreement,
   hasUserAgreed,
 } from '@/db/agreement-repository';
-import { findApprovedRequestByRevision } from '@/db/minor-change-repository';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { lockRevisionAndArticle } from '@/db/locks';
+import { findApprovedRequestByRevision } from '@/db/minor-change-repository';
 import { createNotification } from '@/db/notification-repository';
+import { withTransaction } from '@/db/prisma';
+import {
+  assertRevisionVisible,
+  loadRevision,
+  toDomainRevision,
+} from '@/application/revision/_load-revision';
 import { performApproval } from '@/application/revision/_perform-approval';
 
 export interface CreateAgreementInput {
   user: DomainUser;
   userName: string;
   revisionId: string;
+  /** The version of the text the user saw. */
+  version?: string;
 }
 
 export interface CreateAgreementResult {
@@ -23,53 +33,45 @@ export interface CreateAgreementResult {
   approved: boolean;
 }
 
-export async function createAgreement(
-  input: CreateAgreementInput,
-): Promise<CreateAgreementResult> {
-  const revision = await findRevisionById(input.revisionId);
-  if (!revision) throw new Error('Revision not found');
+export async function createAgreement(input: CreateAgreementInput): Promise<CreateAgreementResult> {
+  const { user, revisionId } = input;
 
-  const domainRevision = {
-    id: revision.id,
-    articleId: revision.articleId,
-    status: revision.status as RevisionStatus,
-    createdByUserId: revision.createdByUserId,
-  };
+  return withTransaction(async () => {
+    // Also serializes the count, so exactly one agreement reaches the threshold.
+    await lockRevisionAndArticle(revisionId);
+    const revision = await loadRevision(revisionId);
+    assertRevisionVisible(revision, user.id);
+    assertAllowed(canAgree(user, toDomainRevision(revision)));
+    assertTextUnchanged(input.version, revision);
+    if (await hasUserAgreed(revisionId, user.id)) throw conflict('כבר הסכמת לגרסה הזאת');
 
-  const guard = canAgree(input.user, domainRevision);
-  if (!guard.success) throw new Error(guard.error);
+    await insertAgreement(revisionId, user.id);
+    const agreementCount = await countAgreementsByRevision(revisionId);
 
-  const alreadyAgreed = await hasUserAgreed(input.revisionId, input.user.id);
-  if (alreadyAgreed) throw new Error('CONFLICT');
-
-  await dbCreateAgreement(input.revisionId, input.user.id);
-  const newCount = await countAgreementsByRevision(input.revisionId);
-
-  await createAuditLog({
-    action: 'AGREEMENT_CREATED',
-    entityType: 'ArticleRevision',
-    entityId: input.revisionId,
-    userId: input.user.id,
-  });
-
-  await createNotification({
-    userId: revision.createdByUserId,
-    type: 'AGREEMENT_RECEIVED',
-    entityType: 'ArticleRevision',
-    entityId: input.revisionId,
-    message: `${input.userName || 'משתמש'} הסכים לגרסה שלך (${newCount} הסכמות)`,
-  });
-
-  let approved = false;
-  if (shouldAutoApprove(newCount)) {
-    const approvedMcr = await findApprovedRequestByRevision(input.revisionId);
-    await performApproval({
-      revision,
-      approvedByUserId: 'system',
-      isMinorChange: !!approvedMcr,
+    await createAuditLog({
+      action: 'AGREEMENT_CREATED',
+      entityType: 'ArticleRevision',
+      entityId: revisionId,
+      userId: user.id,
     });
-    approved = true;
-  }
+    await createNotification({
+      userId: revision.createdByUserId,
+      type: 'AGREEMENT_RECEIVED',
+      entityType: 'ArticleRevision',
+      entityId: revisionId,
+      message: `${input.userName || 'משתמש'} הסכים לגרסה שלך (${agreementCount} הסכמות)`,
+    });
 
-  return { agreementCount: newCount, approved };
+    const approved = shouldAutoApprove(agreementCount);
+    if (approved) {
+      const approvedMinorChange = await findApprovedRequestByRevision(revisionId);
+      await performApproval({
+        revision,
+        actingUserId: user.id,
+        trigger: 'agreement_threshold',
+        isMinorChange: approvedMinorChange !== null,
+      });
+    }
+    return { agreementCount, approved };
+  });
 }

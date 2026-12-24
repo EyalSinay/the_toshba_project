@@ -1,9 +1,15 @@
-import { notFound, redirect } from 'next/navigation';
-import { getCurrentUser } from '@/lib/auth-utils';
-import { findVerificationRequestById } from '@/db/verification-repository';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getVerificationRequest } from '@/application/verification/get-verification-request';
+import { AppError } from '@/domain/errors';
+import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { requirePageViewer } from '@/lib/page-guards';
+import { Page } from '@/ui/components/page';
 import { StatusBadge } from '@/ui/components/status-badge';
 import { VerificationActions } from './verification-actions';
-import { formatHebrewDate } from '@/lib/hebrew-dates';
+
+export const metadata: Metadata = { title: 'בקשת אימות' };
 
 export default async function VerificationRequestPage({
   params,
@@ -11,47 +17,41 @@ export default async function VerificationRequestPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [user, request] = await Promise.all([
-    getCurrentUser(),
-    findVerificationRequestById(id),
-  ]);
-
-  if (!user) redirect(`/login?callbackUrl=/verification-requests/${id}`);
-  if (!request) notFound();
-
-  const isVerifier = request.requestedVerifierId === user.id;
-  const canAct = isVerifier && request.status === 'Pending';
+  const viewer = await requirePageViewer(`/verification-requests/${id}`);
+  const request = await getVerificationRequest(id, viewer).catch((error: unknown) => {
+    if (error instanceof AppError) notFound();
+    throw error;
+  });
 
   return (
-    <main className="px-4 py-8">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-bold">בקשת אימות</h1>
-        <StatusBadge type="requestStatus" value={request.status} />
-      </div>
-
-      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="mb-4">
-          <p className="text-sm font-medium text-gray-500">מבקש</p>
-          <a
-            href={`/users/${request.requester.id}`}
-            className="font-medium text-blue-600 hover:underline"
-          >
-            {request.requester.name}
-          </a>
-          <p className="text-sm text-gray-500">{request.requester.email}</p>
+    <Page
+      width="narrow"
+      title="בקשת אימות"
+      subtitle={`נשלחה בתאריך ${formatHebrewDate(request.createdAt)}`}
+      actions={<StatusBadge type="requestStatus" value={request.status} />}
+    >
+      <dl className="card space-y-4 p-6">
+        <div>
+          <dt className="text-sm text-gray-600">מבקש</dt>
+          <dd>
+            <Link href={`/users/${request.requester.id}`} className="link font-medium">
+              {request.requester.name}
+            </Link>
+            <p className="text-sm text-gray-600">{request.requester.email}</p>
+          </dd>
         </div>
-
-        <div className="mb-4">
-          <p className="text-sm font-medium text-gray-500">הודעה</p>
-          <p className="mt-1 whitespace-pre-wrap text-sm">{request.message}</p>
+        <div>
+          <dt className="text-sm text-gray-600">מאמת</dt>
+          <dd>{request.verifier.name}</dd>
         </div>
-
-        <p className="text-xs text-gray-400">
-          נשלח ב-{formatHebrewDate(request.createdAt)}
-        </p>
-      </div>
-
-      {canAct && <VerificationActions requestId={id} />}
-    </main>
+        <div>
+          <dt className="text-sm text-gray-600">הודעה</dt>
+          <dd className="whitespace-pre-wrap">{request.message}</dd>
+        </div>
+      </dl>
+      {request.requestedVerifierId === viewer.id && request.status === 'Pending' && (
+        <VerificationActions requestId={id} />
+      )}
+    </Page>
   );
 }

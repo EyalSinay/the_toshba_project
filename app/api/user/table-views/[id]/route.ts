@@ -1,69 +1,28 @@
-import type { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { requireAuth } from '@/lib/auth-utils';
-import { apiSuccess, ApiErrors } from '@/lib/api-error';
 import {
-  updateArticlesView,
   deleteArticlesView,
-  ManageTableViewError,
+  updateArticlesView,
 } from '@/application/table-views/manage-table-views';
+import { articlesViewConfigSchema } from '@/domain/articles-list/view-config';
+import { apiSuccess } from '@/lib/api-error';
+import { parseBody, route } from '@/lib/api-handler';
+import { requireAuth } from '@/lib/auth-utils';
+import { viewNameSchema } from '@/lib/request-schemas';
 
-const patchSchema = z
-  .object({
-    name: z.string().min(1).max(80).optional(),
-    config: z.unknown().optional(),
-  })
-  .refine((d) => d.name !== undefined || d.config !== undefined, {
-    message: 'At least one of name or config is required',
+const updateSchema = z
+  .object({ name: viewNameSchema.optional(), config: articlesViewConfigSchema.optional() })
+  .refine((body) => body.name !== undefined || body.config !== undefined, {
+    message: 'לא נשלח שינוי לשמירה',
   });
 
-function mapError(err: unknown) {
-  if (err instanceof Error && err.message === 'UNAUTHORIZED') {
-    return ApiErrors.unauthorized();
-  }
-  if (err instanceof ManageTableViewError) {
-    if (err.code === 'NOT_FOUND') return ApiErrors.notFound(err.message);
-    if (err.code === 'FORBIDDEN') return ApiErrors.forbidden(err.message);
-  }
-  if (err instanceof z.ZodError) {
-    return ApiErrors.validationError('Invalid config', {
-      fields: err.flatten().fieldErrors,
-    });
-  }
-  return ApiErrors.internal();
-}
+export const PATCH = route<{ id: string }>(async ({ request, params }) => {
+  const user = await requireAuth();
+  const changes = await parseBody(request, updateSchema);
+  return apiSuccess(await updateArticlesView(user.id, params.id, changes));
+});
 
-export async function PATCH(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
-  try {
-    const user = await requireAuth();
-    const { id } = await context.params;
-    const raw = await request.json().catch(() => null);
-    const parsed = patchSchema.safeParse(raw);
-    if (!parsed.success) {
-      return ApiErrors.validationError('Invalid body', {
-        fields: parsed.error.flatten().fieldErrors,
-      });
-    }
-    const updated = await updateArticlesView(user.id, id, parsed.data);
-    return apiSuccess(updated);
-  } catch (err) {
-    return mapError(err);
-  }
-}
-
-export async function DELETE(
-  _request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
-  try {
-    const user = await requireAuth();
-    const { id } = await context.params;
-    await deleteArticlesView(user.id, id);
-    return apiSuccess({ ok: true });
-  } catch (err) {
-    return mapError(err);
-  }
-}
+export const DELETE = route<{ id: string }>(async ({ params }) => {
+  const user = await requireAuth();
+  await deleteArticlesView(user.id, params.id);
+  return apiSuccess({ ok: true });
+});

@@ -28,38 +28,26 @@ describe('minor change rules', () => {
 
     it('allows Admin on any revision', () => {
       expect(
-        canManageMinorChangeRequest(
-          makeUser({ id: 'admin-1', role: 'Admin' }),
-          makeRevision(),
-        ),
+        canManageMinorChangeRequest(makeUser({ id: 'admin-1', role: 'Admin' }), makeRevision()),
       ).toBe(true);
     });
 
     it('allows Senior on any revision', () => {
       expect(
-        canManageMinorChangeRequest(
-          makeUser({ id: 'senior-1', role: 'Senior' }),
-          makeRevision(),
-        ),
+        canManageMinorChangeRequest(makeUser({ id: 'senior-1', role: 'Senior' }), makeRevision()),
       ).toBe(true);
     });
 
     it('rejects Moderator who is not the creator', () => {
       expect(
-        canManageMinorChangeRequest(
-          makeUser({ id: 'mod-1', role: 'Moderator' }),
-          makeRevision(),
-        ),
+        canManageMinorChangeRequest(makeUser({ id: 'mod-1', role: 'Moderator' }), makeRevision()),
       ).toBe(false);
     });
 
     it('rejects regular user who is not the creator', () => {
-      expect(
-        canManageMinorChangeRequest(
-          makeUser({ id: 'other-user' }),
-          makeRevision(),
-        ),
-      ).toBe(false);
+      expect(canManageMinorChangeRequest(makeUser({ id: 'other-user' }), makeRevision())).toBe(
+        false,
+      );
     });
   });
 
@@ -70,19 +58,13 @@ describe('minor change rules', () => {
 
     it('allows Admin on any Pending revision', () => {
       expect(
-        canRequestMinorChange(
-          makeUser({ id: 'admin-1', role: 'Admin' }),
-          makeRevision(),
-        ),
+        canRequestMinorChange(makeUser({ id: 'admin-1', role: 'Admin' }), makeRevision()),
       ).toEqual({ success: true });
     });
 
     it('allows Senior on any Pending revision', () => {
       expect(
-        canRequestMinorChange(
-          makeUser({ id: 'senior-1', role: 'Senior' }),
-          makeRevision(),
-        ),
+        canRequestMinorChange(makeUser({ id: 'senior-1', role: 'Senior' }), makeRevision()),
       ).toEqual({ success: true });
     });
 
@@ -95,10 +77,7 @@ describe('minor change rules', () => {
     });
 
     it('rejects regular non-owner', () => {
-      const result = canRequestMinorChange(
-        makeUser({ id: 'other-user' }),
-        makeRevision(),
-      );
+      const result = canRequestMinorChange(makeUser({ id: 'other-user' }), makeRevision());
       expect(result.success).toBe(false);
     });
 
@@ -111,18 +90,12 @@ describe('minor change rules', () => {
     });
 
     it('rejects Approved revision', () => {
-      const result = canRequestMinorChange(
-        makeUser(),
-        makeRevision({ status: 'Approved' }),
-      );
+      const result = canRequestMinorChange(makeUser(), makeRevision({ status: 'Approved' }));
       expect(result.success).toBe(false);
     });
 
     it('rejects Rejected revision', () => {
-      const result = canRequestMinorChange(
-        makeUser(),
-        makeRevision({ status: 'Rejected' }),
-      );
+      const result = canRequestMinorChange(makeUser(), makeRevision({ status: 'Rejected' }));
       expect(result.success).toBe(false);
     });
   });

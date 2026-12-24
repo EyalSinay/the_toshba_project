@@ -5,11 +5,12 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
 } from '@tanstack/react-query';
+import { api } from '@/ui/lib/api';
 
 export interface NotificationItem {
   id: string;
-  type: string;
   entityType: string;
   entityId: string;
   message: string;
@@ -17,123 +18,74 @@ export interface NotificationItem {
   createdAt: string;
 }
 
-interface ListPage {
+interface NotificationsPage {
   notifications: NotificationItem[];
   unreadCount: number;
   nextCursor: string | null;
 }
 
-interface ListData {
-  pages: ListPage[];
-  pageParams: (string | undefined)[];
-}
+type NotificationsData = InfiniteData<NotificationsPage, string | null>;
 
-const UNREAD_COUNT_KEY = ['notifications', 'unread-count'] as const;
-const LIST_KEY = ['notifications', 'list'] as const;
-
-const POLL_INTERVAL_MS = 600_000;
-
-async function fetchUnreadCount(): Promise<number> {
-  const res = await fetch('/api/notifications?unread=true');
-  if (!res.ok) throw new Error('Failed to fetch unread count');
-  const json = await res.json();
-  return (json.data?.unreadCount as number | undefined) ?? 0;
-}
-
-async function fetchPage(cursor?: string): Promise<ListPage> {
-  const params = new URLSearchParams({ limit: '20' });
-  if (cursor) params.set('cursor', cursor);
-  const res = await fetch(`/api/notifications?${params.toString()}`);
-  if (!res.ok) throw new Error('Failed to fetch notifications');
-  const json = await res.json();
-  return json.data as ListPage;
-}
+const UNREAD_COUNT_KEY = ['notifications', 'unread-count'];
+const LIST_KEY = ['notifications', 'list'];
+const POLL_INTERVAL_MS = 10 * 60 * 1000;
 
 export function useUnreadNotificationsCount() {
   return useQuery({
     queryKey: UNREAD_COUNT_KEY,
-    queryFn: fetchUnreadCount,
+    queryFn: async ({ signal }) => {
+      const page = await api<NotificationsPage>('/api/notifications?unread=true&limit=1', {
+        signal,
+      });
+      return page.unreadCount;
+    },
     refetchInterval: POLL_INTERVAL_MS,
-    refetchOnWindowFocus: true,
   });
 }
 
-export function useNotificationsList(initialPage?: ListPage) {
+export function useNotificationsList() {
   return useInfiniteQuery({
     queryKey: LIST_KEY,
-    queryFn: ({ pageParam }) => fetchPage(pageParam),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-    initialData: initialPage
-      ? { pages: [initialPage], pageParams: [undefined] }
-      : undefined,
+    queryFn: ({ pageParam, signal }) => {
+      const query = new URLSearchParams({ limit: '20' });
+      if (pageParam) query.set('cursor', pageParam);
+      return api<NotificationsPage>(`/api/notifications?${query}`, { signal });
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
 }
 
-interface MutationContext {
-  prevCount: number | undefined;
-  prevList: ListData | undefined;
-}
-
+/** Marks one notification as read, or all of them, showing it before the server answers. */
 export function useMarkNotificationsRead() {
   const queryClient = useQueryClient();
-  return useMutation<void, Error, string | undefined, MutationContext>({
-    mutationFn: async (notificationId) => {
-      const res = await fetch('/api/notifications/read', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(notificationId ? { notificationId } : {}),
-      });
-      if (!res.ok) throw new Error('Failed to mark as read');
-    },
+  return useMutation({
+    mutationFn: (notificationId?: string) =>
+      api('/api/notifications/read', { method: 'POST', body: { notificationId } }),
     onMutate: async (notificationId) => {
-      await queryClient.cancelQueries({ queryKey: UNREAD_COUNT_KEY });
       await queryClient.cancelQueries({ queryKey: LIST_KEY });
-
-      const prevCount = queryClient.getQueryData<number>(UNREAD_COUNT_KEY);
-      const prevList = queryClient.getQueryData<ListData>(LIST_KEY);
-
-      queryClient.setQueryData<ListData>(LIST_KEY, (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          pages: old.pages.map((page) => ({
-            ...page,
-            notifications: page.notifications.map((n) =>
-              !notificationId || n.id === notificationId ? { ...n, read: true } : n,
-            ),
-          })),
-        };
-      });
-
-      if (typeof prevCount === 'number') {
-        if (notificationId) {
-          const wasUnread = prevList
-            ? prevList.pages.some((p) =>
-                p.notifications.some((n) => n.id === notificationId && !n.read),
-              )
-            : true;
-          if (wasUnread) {
-            queryClient.setQueryData(UNREAD_COUNT_KEY, Math.max(0, prevCount - 1));
-          }
-        } else {
-          queryClient.setQueryData(UNREAD_COUNT_KEY, 0);
-        }
-      }
-
-      return { prevCount, prevList };
+      const previous = queryClient.getQueryData<NotificationsData>(LIST_KEY);
+      queryClient.setQueryData<NotificationsData>(
+        LIST_KEY,
+        (data) => data && markRead(data, notificationId),
+      );
+      return { previous };
     },
-    onError: (_err, _vars, ctx) => {
-      if (!ctx) return;
-      if (ctx.prevCount !== undefined) {
-        queryClient.setQueryData(UNREAD_COUNT_KEY, ctx.prevCount);
-      }
-      if (ctx.prevList !== undefined) {
-        queryClient.setQueryData(LIST_KEY, ctx.prevList);
-      }
+    onError: (_error, _notificationId, context) => {
+      queryClient.setQueryData(LIST_KEY, context?.previous);
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY });
-    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY }),
   });
+}
+
+function markRead(data: NotificationsData, notificationId?: string): NotificationsData {
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      notifications: page.notifications.map((item) =>
+        !notificationId || item.id === notificationId ? { ...item, read: true } : item,
+      ),
+    })),
+  };
 }

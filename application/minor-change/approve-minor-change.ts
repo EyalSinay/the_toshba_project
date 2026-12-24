@@ -1,100 +1,62 @@
-import type { DomainUser, MinorChangeRequestStatus } from '@/domain/types';
+import { conflict, forbidden } from '@/domain/errors';
 import { canApproveMinorChange } from '@/domain/permissions/rules';
-import { validateMinorChangeTransition } from '@/domain/minor-change/rules';
-import { prisma } from '@/db/prisma';
-import {
-  findMinorChangeRequestById,
-  updateMinorChangeRequestStatus,
-} from '@/db/minor-change-repository';
-import { findRevisionById, updateRevisionContent } from '@/db/revision-repository';
-import { updateArticleCurrentRevision } from '@/db/article-repository';
+import { assertTextUnchanged } from '@/domain/revision/text-version';
+import type { DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
+import { updateMinorChangeRequestStatus } from '@/db/minor-change-repository';
 import { createNotification } from '@/db/notification-repository';
-import { extractMinSourceIndex } from '@/domain/article/snapshot-stats';
-
-interface SnapshotFields {
-  sourcesSnapshot?: unknown;
-  topicsSnapshot?: unknown;
-  sagesSnapshot?: unknown;
-  referencesSnapshot?: unknown;
-  contentLength?: number;
-}
+import { withTransaction } from '@/db/prisma';
+import { updateRevisionContent, type SnapshotInput } from '@/db/revision-repository';
+import { lockAndLoadPendingRequest } from './_lock-request';
 
 export interface ApproveMinorChangeInput {
   actingUser: DomainUser;
   requestId: string;
+  /** The version of the proposal and of the revision that the reviewer saw. */
+  version?: string;
 }
 
-export async function approveMinorChange(input: ApproveMinorChangeInput): Promise<void> {
-  if (!canApproveMinorChange(input.actingUser.role)) {
-    throw new Error('Only admins can approve minor change requests');
-  }
+/**
+ * Applies the proposed text to the pending revision and keeps its agreements.
+ * The article changes only later, when the revision itself is approved.
+ */
+export async function approveMinorChange({
+  actingUser,
+  requestId,
+  version,
+}: ApproveMinorChangeInput): Promise<void> {
+  if (!canApproveMinorChange(actingUser.role)) throw forbidden();
 
-  const request = await findMinorChangeRequestById(input.requestId);
-  if (!request) throw new Error('Minor change request not found');
+  await withTransaction(async () => {
+    const { request, revision } = await lockAndLoadPendingRequest(requestId);
+    if (revision.status !== 'Pending') {
+      throw conflict('הגרסה כבר אינה ממתינה לאישור, ולכן לא ניתן להחיל עליה שינוי');
+    }
+    assertTextUnchanged(version, request, revision);
 
-  const transition = validateMinorChangeTransition(
-    request.status as MinorChangeRequestStatus,
-    'Approved',
-  );
-  if (!transition.success) throw new Error(transition.error);
+    await updateMinorChangeRequestStatus(requestId, 'Approved', actingUser.id);
 
-  await prisma.$transaction(async () => {
-    await updateMinorChangeRequestStatus(
-      input.requestId,
-      'Approved',
-      input.actingUser.id,
-    );
-
-    // Copy MCR content into the revision if content fields are present
-    if (request.title || request.content || request.snapshotData) {
-      const revision = await findRevisionById(request.revisionId);
-      if (revision) {
-        const snapshotFields = (request.snapshotData ?? {}) as SnapshotFields;
-        await updateRevisionContent(request.revisionId, {
-          title: (request.title ?? revision.title),
-          content: (request.content ?? revision.content),
-          snapshot: {
-            sourcesSnapshot: snapshotFields.sourcesSnapshot,
-            topicsSnapshot: snapshotFields.topicsSnapshot,
-            sagesSnapshot: snapshotFields.sagesSnapshot,
-            referencesSnapshot: snapshotFields.referencesSnapshot,
-            contentLength: snapshotFields.contentLength,
-          },
-        });
-
-        // If revision belongs to an article and is the current revision, update article snapshot
-        if (revision.articleId && revision.article) {
-          const updatedRevision = await findRevisionById(request.revisionId);
-          if (updatedRevision) {
-            await updateArticleCurrentRevision(
-              revision.articleId,
-              updatedRevision.id,
-              updatedRevision.snapshotId,
-              updatedRevision.title,
-              extractMinSourceIndex(updatedRevision.snapshot.sourcesSnapshot),
-            );
-          }
-        }
-      }
+    const hasContentChanges = !!(request.title || request.content || request.snapshotData);
+    if (hasContentChanges) {
+      await updateRevisionContent(revision.id, {
+        title: request.title ?? revision.title,
+        content: request.content ?? revision.content,
+        snapshot: (request.snapshotData ?? {}) as SnapshotInput,
+      });
     }
 
     await createAuditLog({
       action: 'MINOR_CHANGE_APPROVED',
       entityType: 'MinorChangeRequest',
-      entityId: input.requestId,
-      userId: input.actingUser.id,
-      metadata: {
-        revisionId: request.revisionId,
-        hasContentChanges: !!(request.title || request.content || request.snapshotData),
-      },
+      entityId: requestId,
+      userId: actingUser.id,
+      metadata: { revisionId: revision.id, hasContentChanges },
     });
-
     await createNotification({
       userId: request.requestingUserId,
       type: 'MINOR_CHANGE_APPROVED',
-      entityType: 'MinorChangeRequest',
-      entityId: input.requestId,
+      entityType: 'ArticleRevision',
+      entityId: revision.id,
       message: 'בקשת השינוי המינורי אושרה והשינויים הוחלו על הגרסה',
     });
   });

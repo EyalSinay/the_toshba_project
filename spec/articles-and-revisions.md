@@ -10,7 +10,8 @@
 - currentRevisionId
 - createdAt
 - updatedAt — bumped manually on every approved-snapshot swap (new revision approved OR approved minor change). NOT Prisma `@updatedAt` — we want the timestamp to reflect *approved-content* changes, not arbitrary row writes. Powers the "last modified" column on the `/articles` table.
-- minSourceIndex — denormalized cache of the lowest `Source.index` across the current snapshot's `sourcesSnapshot` (null when the article has no sources). Maintained alongside `updatedAt` so the `/articles` table can sort by sources without scanning JSON or joining the `Source` table.
+- minBookIndex — denormalized cache of the lowest `bookIndex` across the current snapshot's `sourcesSnapshot` (null when the article has no sources). First level of the composite "מקורות" sort.
+- minStartSourceIndex — among entries that share `minBookIndex`, the lowest `startSourceIndex`. Second level of the composite sort. Both columns are bumped alongside `updatedAt` and live behind a single composite index.
 - createdByUserId
 - sourcesSnapshot (copied from current revision)
 - topicsSnapshot (copied from current revision)

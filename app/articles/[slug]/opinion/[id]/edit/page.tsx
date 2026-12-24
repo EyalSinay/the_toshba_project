@@ -1,9 +1,13 @@
-import { notFound, redirect } from 'next/navigation';
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { findArticleBySlug } from '@/db/article-repository';
 import { findResponseById } from '@/db/opinion-repository';
-import { getCurrentUser } from '@/lib/auth-utils';
-import { canViewOpinionResponse } from '@/application/opinion/can-view-response';
+import { requirePageViewer } from '@/lib/page-guards';
 import { OpinionEditor } from '@/ui/components/opinion-editor';
+import { Page } from '@/ui/components/page';
+
+export const metadata: Metadata = { title: 'עריכת דעה' };
 
 export default async function EditOpinionPage({
   params,
@@ -11,37 +15,32 @@ export default async function EditOpinionPage({
   params: Promise<{ slug: string; id: string }>;
 }) {
   const { slug, id } = await params;
-  const [response, currentUser] = await Promise.all([
-    findResponseById(id),
-    getCurrentUser(),
-  ]);
-
-  if (!response) notFound();
-  if (!currentUser) redirect(`/login?callbackUrl=/articles/${slug}/opinion/${id}/edit`);
-  if (currentUser.id !== response.userId) notFound();
-
-  const allowed = await canViewOpinionResponse(response, currentUser.id);
-  if (!allowed) notFound();
+  const articlePath = `/articles/${slug}`;
+  const viewPath = `${articlePath}/opinion/${id}`;
+  const viewer = await requirePageViewer(`${viewPath}/edit`);
+  const [article, response] = await Promise.all([findArticleBySlug(slug), findResponseById(id)]);
+  if (!article || response?.articleId !== article.id || response.userId !== viewer.id) notFound();
+  // An unverified author may only hide or delete the opinion, on its own page.
+  if (viewer.status !== 'VerifiedUser') redirect(viewPath);
 
   return (
-    <main className="px-4 py-8" dir="rtl">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-bold">עריכת תגובת דעה</h1>
-        <Link
-          href={`/articles/${slug}/opinion/${id}`}
-          className="text-sm text-blue-600 hover:underline"
-        >
-          חזרה לצפייה
+    <Page
+      width="wide"
+      title={`דעה על ${article.title}`}
+      subtitle="הדעה מוסתרת מהקהילה בזמן העריכה, ומתפרסמת מחדש מדף הצפייה."
+      actions={
+        <Link href={viewPath} className="btn btn-secondary">
+          סיום העריכה
         </Link>
-      </div>
-
+      }
+    >
       <OpinionEditor
         responseId={id}
         initialContent={response.content}
         initialClusterId={response.clusterId}
-        initialPublished={response.published}
-        deleteRedirectUrl={`/articles/${slug}`}
+        isPublished={response.published}
+        articlePath={articlePath}
       />
-    </main>
+    </Page>
   );
 }

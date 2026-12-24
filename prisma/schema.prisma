@@ -121,10 +121,13 @@ model Article {
   // (full approval or approved minor change). NOT @updatedAt — we want
   // the timestamp to track approved snapshot swaps, not every row write.
   updatedAt         DateTime @default(now())
-  // Lowest Source.index among entries in the current snapshot's sourcesSnapshot.
-  // Denormalized on Article (instead of Snapshot) so the /articles list can
-  // sort without joining ArticleSnapshot. Maintained alongside updatedAt.
-  minSourceIndex    Int?
+  // Denormalized sort keys for the /articles list. Composite ordering is
+  // (minBookIndex, minStartSourceIndex) ASC NULLS LAST. Computed at snapshot
+  // swap time from the snapshot's range entries: minBookIndex = min over all
+  // entries of entry.bookIndex; minStartSourceIndex = min over entries whose
+  // bookIndex == minBookIndex of entry.startSourceIndex.
+  minBookIndex        Int?
+  minStartSourceIndex Int?
 
   currentRevision  ArticleRevision?  @relation("CurrentRevision", fields: [currentRevisionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   snapshot         ArticleSnapshot?  @relation(fields: [snapshotId], references: [id], onDelete: SetNull)
@@ -135,7 +138,7 @@ model Article {
   @@index([createdByUserId])
   @@index([createdAt])
   @@index([updatedAt])
-  @@index([minSourceIndex])
+  @@index([minBookIndex, minStartSourceIndex])
 }
 
 // ─── ArticleRevision ─────────────────────────────────────
@@ -175,14 +178,21 @@ model ArticleRevision {
 // ─── Source (predefined lookup table) ────────────────────
 
 model Source {
-  id    String @id @default(cuid())
-  book  String
-  label String
-  path  String
-  index Int
+  id          String @id @default(cuid())
+  book        String
+  label       String
+  path        String
+  // Identical across every Source that belongs to the same book. Drives the
+  // first level of the (bookIndex, sourceIndex) composite ordering used by
+  // the /articles list — sources are sorted book-by-book in the order their
+  // books were declared in upload_sources.js's books_selection.json.
+  bookIndex   Int
+  // 0-based position of this Source within its book, monotonically
+  // increasing in reading order.
+  sourceIndex Int
 
   @@index([book])
-  @@index([index])
+  @@index([bookIndex, sourceIndex])
 }
 
 // ─── Topic ───────────────────────────────────────────────

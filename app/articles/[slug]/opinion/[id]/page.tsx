@@ -1,120 +1,84 @@
-import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { findResponseById } from '@/db/opinion-repository';
-import { findArticleById } from '@/db/article-repository';
-import { getCurrentUser } from '@/lib/auth-utils';
+import { notFound } from 'next/navigation';
 import { canViewOpinionResponse } from '@/application/opinion/can-view-response';
-import { ContentRenderer } from '@/ui/components/content-renderer';
-import { ContentSidebar } from '@/ui/components/tiptap-editor/content-sidebar';
-import { OpinionViewActions } from '@/ui/components/opinion-view-actions';
-import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { findArticleBySlug } from '@/db/article-repository';
+import { findResponseById } from '@/db/opinion-repository';
 import { findSourcesByIds } from '@/db/source-repository';
-import {
-  buildSnapshotFromContent,
-  collectCitedSourceIds,
-} from '@/lib/derive-abstract-entries';
+import { citedSourceIds, snapshotOfContent } from '@/domain/content/snapshot';
+import type { ClusterVisibility } from '@/domain/types';
+import { getCurrentUser } from '@/lib/auth-utils';
+import { formatHebrewDate } from '@/lib/hebrew-dates';
+import { ContentRenderer } from '@/ui/components/content-renderer';
+import { DocumentLayout } from '@/ui/components/document-layout';
+import { OpinionViewActions } from '@/ui/components/opinion-view-actions';
+import { OutdatedNote } from '@/ui/components/outdated-note';
+import { Page } from '@/ui/components/page';
+import { ContentSidebar } from '@/ui/components/tiptap-editor/content-sidebar';
 
-export default async function OpinionViewPage({
+export const metadata: Metadata = { title: 'תגובת דעה' };
+
+export default async function OpinionPage({
   params,
 }: {
   params: Promise<{ slug: string; id: string }>;
 }) {
   const { slug, id } = await params;
-  const [response, currentUser] = await Promise.all([
+  const [article, response, viewer] = await Promise.all([
+    findArticleBySlug(slug),
     findResponseById(id),
     getCurrentUser(),
   ]);
+  if (!article || response?.articleId !== article.id) notFound();
+  if (!(await canViewOpinionResponse(response, viewer?.id ?? null))) notFound();
 
-  if (!response) notFound();
-
-  const allowed = await canViewOpinionResponse(response, currentUser?.id ?? null);
-  if (!allowed) notFound();
-
-  const citedSourceIds = collectCitedSourceIds(response.content);
-  const [article, citedSources] = await Promise.all([
-    findArticleById(response.articleId),
-    findSourcesByIds(citedSourceIds),
-  ]);
-  const isStale =
-    !!article?.currentRevisionId &&
-    response.savedAtRevisionId !== article.currentRevisionId;
-
-  const isOwner = currentUser?.id === response.userId;
-
-  const sourcesById = new Map(
-    citedSources.map((s) => [s.id, { label: s.label, book: s.book, index: s.index }] as const),
+  const sources = await findSourcesByIds(citedSourceIds(response.content));
+  const snapshot = snapshotOfContent(
+    response.content,
+    new Map(sources.map((source) => [source.id, source])),
   );
-  const opinionSnapshot = buildSnapshotFromContent(response.content, sourcesById);
+  const isAuthor = viewer?.id === response.userId;
+  const articlePath = `/articles/${slug}`;
 
   return (
-    <main className="px-4 py-8" dir="rtl">
-      {/* Header — full width above the flex layout */}
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">תגובת דעה</h1>
-          <p className="text-sm text-gray-500">
-            {response.user.name} · {response.cluster.title} ·{' '}
-            {formatHebrewDate(response.createdAt)}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href={`/articles/${slug}`}
-            className="text-sm text-blue-600 hover:underline"
-          >
-            חזרה למאמר
+    <Page
+      width="wide"
+      title={
+        <>
+          דעה על{' '}
+          <Link href={articlePath} className="hover:underline">
+            {article.title}
           </Link>
-          {isOwner && (
-            <OpinionViewActions
-              responseId={id}
-              editHref={`/articles/${slug}/opinion/${id}/edit`}
-              initialPublished={response.published}
-              clusterVisibility={
-                response.cluster.visibility as 'Private' | 'Shared' | 'Public'
-              }
-            />
-          )}
-        </div>
-      </div>
-
-      <div className="flex gap-6">
-        <div className="min-w-0 flex-1">
-          {isOwner && !response.published && (
-            <div className="mb-3 rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
-              טיוטה — תגובת הדעה עדיין לא פורסמה ורק את/ה רואה אותה. כדי שהקהילה תראה
-              אותה, לחץ/י על &quot;פרסם&quot;.
-            </div>
-          )}
-
-          <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-            <ContentRenderer
-              content={response.content}
-              isOwner={isOwner}
-              imageStatuses={{}}
-            />
-          </div>
-
-          {isStale && (
-            <p className="mt-3 text-xs text-gray-400">
-              נכתב עבור{' '}
-              <Link
-                href={`/revisions/${response.savedAtRevisionId}`}
-                className="underline hover:text-gray-600"
-              >
-                מהדורה ישנה
-              </Link>
-            </p>
-          )}
-        </div>
-
-        <aside className="w-44 shrink-0">
-          <ContentSidebar
-            readOnly
-            snapshot={opinionSnapshot}
-            content={response.content}
+        </>
+      }
+      subtitle={`${response.user.name} · ${response.cluster.title} · ${formatHebrewDate(response.createdAt)}`}
+      actions={
+        isAuthor && (
+          <OpinionViewActions
+            responseId={id}
+            isPublished={response.published}
+            clusterVisibility={response.cluster.visibility as ClusterVisibility}
+            canWrite={viewer.status === 'VerifiedUser'}
+            editPath={`${articlePath}/opinion/${id}/edit`}
+            articlePath={articlePath}
           />
-        </aside>
-      </div>
-    </main>
+        )
+      }
+    >
+      <DocumentLayout sidebar={<ContentSidebar snapshot={snapshot} content={response.content} />}>
+        {!response.published && (
+          <p className="alert alert-warning mb-4">
+            תגובת הדעה הזאת היא טיוטה, ורק הכותב רואה אותה. היא תוצג לקהילה אחרי לחיצה על
+            &quot;פרסום&quot;.
+          </p>
+        )}
+        <div className="card p-6 sm:p-8">
+          <ContentRenderer content={response.content} isOwner={isAuthor} imageStatuses={{}} />
+        </div>
+        {article.currentRevisionId && response.savedAtRevisionId !== article.currentRevisionId && (
+          <OutdatedNote revisionId={response.savedAtRevisionId} />
+        )}
+      </DocumentLayout>
+    </Page>
   );
 }
