@@ -14,7 +14,7 @@ Fields:
 - sourceIndex (0-based position within the book; second level)
 
 Sort order is `(bookIndex ASC, sourceIndex ASC)`. The upload script
-(`D:\Eyal\sefaria_indexes\upload_sources.js`) sets `bookIndex` from the
+(`sefaria_indexes/upload_sources.js`) sets `bookIndex` from the
 book's file-position in `books_selection.json` and `sourceIndex` as a
 0-based counter per book.
 

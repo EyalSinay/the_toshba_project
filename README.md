@@ -15,15 +15,22 @@ A community-driven knowledge base where users collaboratively build and validate
 1. Clone the repository and install dependencies:
 
 ```bash
-git pull
+git clone https://github.com/EyalSinay/the_toshba_project.git
+cd the_toshba_project
 npm install
 ```
 
-2. Create a `.env` file in the project root with your database connection string:
+2. Create a `.env` file in the project root:
 
 ```
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/toshba?schema=public"
+SOURCES_ADMIN_SECRET="<a long random string>"
 ```
+
+| Variable               | Purpose                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`         | PostgreSQL connection string (Prisma).                                                           |
+| `SOURCES_ADMIN_SECRET` | Bearer token for `POST /api/sources`, the only way to load sources. Without it that endpoint returns 500. |
 
 3. Generate the Prisma client and run migrations:
 
@@ -39,6 +46,10 @@ npm run dev
 ```
 
 The app will be available at [http://localhost:3000](http://localhost:3000).
+
+## Loading sources (`sefaria_indexes/`)
+
+The [`sefaria_indexes/`](sefaria_indexes/) folder holds a small standalone Node.js tool (no dependencies) that selects books from the Sefaria library and uploads their references to `POST /api/sources`. It has its own `.env` file, `sefaria_indexes/.env`, with `TOSHBA_HOST` and `SOURCES_ADMIN_SECRET` (the same value as in the root `.env`). See [its README](sefaria_indexes/README.md).
 
 ## Checks
 

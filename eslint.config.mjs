@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     'db/generated/**',
     'playwright-report/**',
     'test-results/**',
+    'sefaria_indexes/**',
   ]),
 ]);
 
