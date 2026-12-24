@@ -1,0 +1,12 @@
+{
+  "name": "sefaria-indexes",
+  "version": "1.0.0",
+  "description": "Select books from the Sefaria library and upload their source references to a database API",
+  "private": true,
+  "scripts": {
+    "gui": "node gui_server.js",
+    "select": "node select_books.js",
+    "upload": "node upload_sources.js",
+    "upload:dry": "node upload_sources.js --dry-run"
+  }
+}

@@ -1,7 +1,7 @@
 /**
  * Step 1 of the source-loading pipeline.
  *
- * Reads `output/all_books.json` (produced by `node generate_refs.js --list`)
+ * Reads `output/all_books.json` (its generator was retired, see README.md)
  * and writes `output/books_selection.json` — a flat list with an `include`
  * boolean on each book. The user manually flips entries to `true` for the
  * books they want loaded into the toshba DB; `upload_sources.js` then reads
@@ -25,7 +25,7 @@ const SELECTION = path.join(OUT_DIR, "books_selection.json");
 function main() {
   if (!fs.existsSync(ALL_BOOKS)) {
     console.error(`Missing ${ALL_BOOKS}`);
-    console.error(`Run \`node generate_refs.js --list\` first to produce it.`);
+    console.error(`See README.md for how to regenerate it.`);
     process.exit(1);
   }
 
