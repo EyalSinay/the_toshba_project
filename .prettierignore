@@ -1,6 +1,8 @@
 .next
 node_modules
 db/generated
+playwright-report
+test-results
 public
 docs
 package-lock.json
