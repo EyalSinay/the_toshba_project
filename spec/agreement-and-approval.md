@@ -40,7 +40,13 @@ When approved:
 
 Exception:
 
-- if approval happens through Minor Change flow, competing revisions are NOT rejected
+- if the revision reaches the agreement threshold after a minor change was approved on it, competing Pending revisions are NOT rejected
+
+In every approval:
+
+- competing Drafts for the same article become Obsolete
+- the approval, all its side-effects, its audit logs and its notifications happen in one transaction. The audit log's `trigger` tells `manual` from `agreement_threshold`; for the latter the acting user is the one whose agreement reached the threshold
+- of two conflicting actions at the same moment (approve and reject, two competing approvals, two last agreements) the first wins and the other gets 409 `CONFLICT`
 
 ---
 
@@ -77,4 +83,6 @@ Rules:
 - minor change requests can only be created for revisions in `Pending` status
 - Admin and Senior may also edit or delete a minor change request on any revision
 - on the revision's own MCRs, the revision creator retains full edit/delete rights regardless of who created the request
+- approving a request applies it to the Pending revision; the article changes only when the revision itself is approved
+- when a revision leaves `Pending` its open request can no longer be applied: an approval, a rejection or becoming Obsolete marks it Rejected, and retracting the revision to a draft deletes it
 - when the MCR editor is first opened (no existing pending MCR for the revision), the editor is pre-filled with the parent revision's current `title` and `content`. The user then edits these to form the minor-change proposal.

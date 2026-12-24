@@ -13,3 +13,4 @@
 - Full search and filtering must be supported across all relevant fields
 - Articles searchable by title and content
 - Users searchable by name/email
+- `%`, `_` and `\` in a search are ordinary characters

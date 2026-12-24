@@ -4,7 +4,7 @@
 
 While writing content, user can insert:
 
-- Sources using Shift+2 or UI button → two-pane picker (source-list right, range text + word selection left). User picks a start source, optionally an end source (same book, `sourceIndex >= start`), then drags to select a word range in the loaded text. Inserts `[n]` citation or abstract; the citation's de-dup key is the composite range key.
+- Sources using Shift+2 or UI button → two-pane picker (source-list right, range text + word selection left). User picks a start source, optionally an end source (same book, `sourceIndex >= start`), then drags to select a word range in the loaded text. Inserts the `[n]` citation after the selected text, or an abstract entry; the citation's de-dup key is the composite range key.
 - Topics using Shift+3 or UI button → combobox, inserts inline or abstract
 - References using Shift+4 or UI button → searchable select of articles, inserts link or abstract
 - Sages using Shift+5 or UI button → combobox, inserts inline or abstract
@@ -13,11 +13,25 @@ While writing content, user can insert:
 System must support:
 
 - autocomplete / search in floating panels
-- creation on-the-fly (topics and sages only)
-- sidebar panel showing all current topics / sages / sources / references with delete
+- creation on-the-fly (topics and sages only), offered whenever no result is exactly the typed text
+- sidebar panel showing all current topics / sages / sources / references with delete, and the missing sources by number
+- bold, italic, sub-heading, lists and block quotes
+- a preview of the text as readers will see it (revisions)
 - Wikipedia-style `[n]` footnotes for sources with footer
 - Sefaria API tooltip on source hover
 - "Missing Source" for uncatalogued references
+
+The editor of an opinion has the same features, except images, abstract entries and reports of missing sources to the admins.
+
+Every editor and viewer uses the same extension list, `documentExtensions` in `ui/extensions/document.ts`. An extension missing from one of them would silently drop saved nodes.
+
+## Saving
+
+- A draft or an opinion is saved ~1.5s after the last change (`ui/hooks/use-auto-save.ts`), and when leaving the page by a link in the app. Requests never overlap.
+- Nothing is saved until the sources list has loaded: without it the snapshot would lose the cited sources.
+- Closing the tab with unsaved changes asks first. A link in the app asks only when the changes can't be saved.
+- A minor-change request is sent only by its button, so leaving with changes always asks.
+- Submitting a draft saves it first.
 
 ## Tables
 

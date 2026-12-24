@@ -139,6 +139,7 @@ If a file becomes large → split it
 
 - first successful action wins
 - concurrent conflicting actions: one succeeds, the other returns an error
+- a use-case that changes state runs in `withTransaction`, takes its lock from `db/locks.ts`, and only then reads and checks
 
 ---
 
@@ -153,6 +154,8 @@ If a file becomes large → split it
 
 - all API routes must return a standard, consistent error format
 - validation and domain errors must follow the same contract envelope
+- routes are wrapped in `route()` from `lib/api-handler.ts`, and rules fail by throwing an error from `domain/errors.ts`
+- error messages are in Hebrew, ready to be shown to the user
 
 ---
 
@@ -186,6 +189,7 @@ Rules:
 
 - test behavior, not implementation
 - domain tests must run without server
+- `npm test` — unit tests. `npm run test:integration` and `npm run test:e2e` need `TEST_DATABASE_URL`, see `README.md`
 
 ---
 

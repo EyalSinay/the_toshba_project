@@ -18,6 +18,14 @@ Roles (hierarchical — each higher role inherits all permissions of the roles b
 - First Admin is manually assigned via direct DB update
 - Only Admin can assign or change user roles (grant, promote, or demote any role — including other Admins)
 - No other role has role-management capability
+- A role is given only to a verified user, and Admins cannot change their own role or verification
+
+### Accounts:
+- Email addresses are compared without regard to letter case
+- A password has at least 8 characters and at most 72 bytes (the limit of bcrypt)
+- Google sign-in requires an address that Google has verified. If an account with this address exists, it is linked to Google, **its password is removed**, and sessions opened with that password end: whoever registered the address may not have been its owner
+- Role and status are read from the database on every request, never from the session token
+- Email addresses are shown to signed-in users only
 
 ---
 
@@ -42,6 +50,8 @@ Roles (hierarchical — each higher role inherits all permissions of the roles b
 Rules:
 
 - only verified users may verify through the request flow
+- a user may have one Pending request at a time
+- a request is visible to its requester, to the requested verifier, and to Admin and Senior
 - user becomes verified after approval
 - all actions must be recorded
 - Admin and Senior may also verify a Pending user directly from the admin users page, without an existing VerificationRequest. When done this way:

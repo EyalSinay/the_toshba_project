@@ -8,8 +8,8 @@
 - Pending → Draft (user can retract to draft)
 - Pending → Approved
 - Pending → Rejected
-- Approved is immutable
-- Rejected is immutable
+- Draft / Pending → Obsolete (a competing revision was approved)
+- Approved, Rejected and Obsolete are immutable
 
 ## Draft Rules
 

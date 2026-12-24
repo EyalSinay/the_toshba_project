@@ -21,7 +21,7 @@ Only verified users may:
 
 Pending users:
 
-- read-only
+- read-only, except that they may unpublish or delete an opinion they wrote and retract or delete a revision of theirs (relevant after a verification was revoked)
 - request verification
 
 ## Role-based (hierarchical: Admin > Senior > Moderator > User)

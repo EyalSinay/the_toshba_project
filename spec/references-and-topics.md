@@ -35,7 +35,7 @@ Behavior:
 - **Sidebar panel:** always visible next to editor, shows all current topics with delete option. Deleting non-abstract topic also removes it from body
 
 Management:
-- Moderation interface for **merging** topics (available to Admin, Senior, Moderator): deleted entry removed from table, all snapshots referencing its ID updated to surviving ID
+- Moderation interface for **merging** topics (available to Admin, Senior, Moderator): deleted entry removed from table, all snapshots, revision texts, opinions and Pending minor-change requests referencing its ID updated to surviving ID, in one transaction
 
 Rules:
 - text must be unique

@@ -6,42 +6,57 @@
 
 /articles  
 /articles/[slug]  
-/articles/[slug]/propose  
+/articles/[slug]/revisions — history of the article's revisions  
+/articles/[slug]/revisions/[revisionId] — one of them, compared with the current one  
+/articles/[slug]/propose/[revisionId] — a proposed update to the article  
+/articles/[slug]/propose/[revisionId]/edit  
+/articles/[slug]/opinion/[id]  
+/articles/[slug]/opinion/[id]/edit  
 
-## Revisions
+## Revisions without an article
 
-/articles/[slug]/revisions/[revisionId]  
-/articles/[slug]/revisions/[revisionId]/edit  
-
-Fallback (IMPORTANT):
-/revisions/[revisionId]
+/revisions/[revisionId] — redirects to the address under the article when there is one  
+/revisions/[revisionId]/edit  
 
 ⚠️ NOTE:
 - There is NO `/articles/new`
 - Creating a revision immediately creates a DB record
 - User is redirected to `/revisions/[revisionId]/edit`
+- `edit` opens drafts only. `edit?mode=mcr` edits the minor-change request of a Pending revision, or starts one. A revision that can't be edited redirects to its view page.
+- Addresses of revisions and their editors are built in `lib/revision-paths.ts`
 
-## Verification
+## Personal
 
-/verification  
+/drafts — own drafts and proposals, and every Pending revision  
+/notifications  
+/print-lists  
+/print-lists/[id]  
+/print-lists/[id]/print  
+
+## Users and verification
+
+/users  
+/users/[userId]  
 /verification/request  
-/verification/requests  
-
-## Users
-
-/users/[userId]
-
-## Notifications
-
-/notifications
+/verification-requests  
+/verification-requests/[id]  
 
 ## Admin
 
 /admin  
 /admin/revisions  
-/admin/revisions/[revisionId]  
 /admin/minor-changes  
 /admin/minor-changes/[id]  
 /admin/images  
 /admin/images/[id]  
+/admin/missing-sources  
+/admin/topics  
+/admin/sages  
 /admin/users  
+
+## Access
+
+- `proxy.ts` redirects anonymous visitors from personal, admin and `edit` pages to `/login?callbackUrl=…`. Every page and API route also checks the user itself, against the database; the proxy is only the first redirect.
+- `callbackUrl` may only lead to a path of this site.
+- Something the viewer may not see is reported as missing (404), not as forbidden.
+- `proxy.ts` also sends the Content-Security-Policy: scripts run only with the nonce of the request, so every page is rendered per request. The other security headers are in `next.config.ts`.

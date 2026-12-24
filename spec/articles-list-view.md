@@ -12,13 +12,13 @@ The `/articles` page renders all approved articles in a table whose state — so
 | מקורות | snapshot's `sourcesSnapshot` (labels joined) | `(Article.minBookIndex, Article.minStartSourceIndex)` — composite, book first | (1) by `Source.book` (multi-select), AND (2) by specific source-id (typeahead, OR within selection; matches any range that contains the source) |
 | נושאים | snapshot's `topicsSnapshot` (texts joined) | `jsonb_array_length(topicsSnapshot)` — count of topics | by topic id (multi-select, search-as-you-type) |
 | חכמים | snapshot's `sagesSnapshot` (texts joined) | `jsonb_array_length(sagesSnapshot)` — count of sages | by sage id (multi-select, search-as-you-type) |
-| זמן שינוי אחרון | `Article.updatedAt` | by timestamp | — |
+| עדכון אחרון | `Article.updatedAt` | by timestamp | — |
 
 ## Rules
 
 - All sort / filter operations work against the **current snapshot** (no revision JOIN), except the "include content" search toggle which adds a JOIN against `ArticleRevision.content`.
 - Every change to sort, filters, or search resets pagination to the first page.
-- Quick search box matches `Article.title` (case-insensitive `ILIKE`). When the "כולל תוכן" checkbox is on, the match also runs against the current revision's `content` JSON serialized as text. The search box acts as an additional filter — combined with the other column filters via `AND`.
+- Quick search box matches `Article.title` (case-insensitive `ILIKE`). When the "גם בתוכן המאמרים" checkbox is on, the match also runs against the current revision's `content` JSON serialized as text. The search box acts as an additional filter — combined with the other column filters via `AND`.
 - The default direction per column:
   - title — ASC
   - sources (`minBookIndex`, then `minStartSourceIndex`) — ASC, NULLS LAST
@@ -34,10 +34,10 @@ Single popover under the מקורות column header with two stacked sections (A
 **Section 1 — ספר.**
 - The list of books is fetched once from `GET /api/sources/books` and cached client-side for the page lifecycle.
 - Multi-select with checkbox per book + a local search box (substring filter over the list).
-- "סמן הכל" selects all visible (post-search-filter) books; "נקה" clears the selection.
+- "סימון הכול" selects all visible (post-search-filter) books; "ניקוי הבחירה" clears the selection.
 - Selecting multiple books filters articles whose `sourcesSnapshot` contains an entry with ANY of the selected `book` values. Implemented server-side via Postgres `@>` containment queries backed by a GIN(`jsonb_path_ops`) index on `ArticleSnapshot.sourcesSnapshot`.
 
-**Section 2 — מקור ספציפי.**
+**Section 2 — מקור מסוים.**
 - Typeahead input over the in-memory sources cache (top 50 matches, normalized Hebrew punctuation).
 - Selected sources are shown as chips at the top of the section.
 - An article matches if ANY of its snapshot ranges **contains** the selected source — i.e. `range.bookIndex == X.bookIndex AND range.startSourceIndex <= X.sourceIndex <= range.endSourceIndex`. The server resolves the source id → `(bookIndex, sourceIndex)` via the sources cache and emits one `jsonb_path_exists @?` condition per selected source (OR-joined). Same GIN index supports this operator.
@@ -91,11 +91,11 @@ There is a synthetic "ברירת מחדל" view shown to every user (including u
 
 - Default config: `{ sort: { col: 'updatedAt', dir: 'desc' }, filters: { books: [], topics: [], sages: [], sources: [] }, search: { text: '', includeContent: false } }`.
 - Anonymous users always sit on the default view and cannot save.
-- Logged-in users on the default view who change sort / filter / search are tracked as **dirty**; a "💾 שמור כמבט חדש" button appears that opens a dialog to name and persist the current config as a new TableView (which then becomes active). The dirty state is local to the session — refreshing the page returns to clean default.
+- Logged-in users on the default view who change sort / filter / search are tracked as **dirty**; a "שמירה כתצוגה חדשה" button appears that opens a dialog to name and persist the current config as a new TableView (which then becomes active). The dirty state is local to the session — refreshing the page returns to clean default.
 
 ## Persistence behavior
 
-- When a saved view is active, every sort/filter/search mutation **auto-saves** to that view via debounced `PATCH /api/user/table-views/:id` (~500ms idle).
+- When a saved view is active, every sort/filter/search mutation **auto-saves** to that view via debounced `PATCH /api/user/table-views/:id` (~500ms idle), and at once when leaving the view or the page.
 - When the default view is active, mutations stay client-side until the user explicitly saves.
 
 ## UserSettings entity
