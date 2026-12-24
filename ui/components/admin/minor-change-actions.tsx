@@ -17,14 +17,11 @@ export function MinorChangeActions({ revisionId, requestId }: MinorChangeActions
     setError('');
     setActing(true);
     try {
-      const res = await fetch(
-        `/api/revisions/${revisionId}/minor-change/${requestId}/${action}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({}),
-        },
-      );
+      const res = await fetch(`/api/revisions/${revisionId}/minor-change/${requestId}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
       if (res.ok) {
         router.refresh();
       } else {

@@ -7,10 +7,7 @@ const BodySchema = z.object({
   role: z.enum(['User', 'Moderator', 'Senior', 'Admin']),
 });
 
-export async function PUT(
-  request: Request,
-  { params }: { params: Promise<{ userId: string }> },
-) {
+export async function PUT(request: Request, { params }: { params: Promise<{ userId: string }> }) {
   try {
     const user = await requireAuth();
     const { userId } = await params;
@@ -32,11 +29,7 @@ export async function PUT(
     if (msg === 'UNAUTHORIZED') return ApiErrors.unauthorized();
     if (msg === 'User not found') return ApiErrors.notFound(msg);
     if (msg.startsWith('Only admins')) return ApiErrors.forbidden(msg);
-    if (
-      msg.startsWith('Cannot') ||
-      msg.startsWith('Can only') ||
-      msg.includes('already has')
-    ) {
+    if (msg.startsWith('Cannot') || msg.startsWith('Can only') || msg.includes('already has')) {
       return ApiErrors.badRequest(msg);
     }
     return ApiErrors.internal();

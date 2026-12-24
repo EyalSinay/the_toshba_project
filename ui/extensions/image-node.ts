@@ -86,9 +86,5 @@ export function insertImage(
   editor: InstanceType<typeof import('@tiptap/core').Editor>,
   attrs: { src: string; imageId: string },
 ) {
-  editor
-    .chain()
-    .focus()
-    .insertContent({ type: 'uploadedImage', attrs })
-    .run();
+  editor.chain().focus().insertContent({ type: 'uploadedImage', attrs }).run();
 }

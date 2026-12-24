@@ -7,10 +7,7 @@ import { VerifyUserButton } from '@/ui/components/admin/verify-user-button';
 import { RevokeVerificationButton } from '@/ui/components/admin/revoke-verification-button';
 
 export default async function AdminUsersPage() {
-  const [currentUser, users] = await Promise.all([
-    getCurrentUser(),
-    listUsers({}),
-  ]);
+  const [currentUser, users] = await Promise.all([getCurrentUser(), listUsers({})]);
 
   const isAdmin = currentUser?.role === 'Admin';
   const canDirectlyVerify = currentUser?.role === 'Admin' || currentUser?.role === 'Senior';

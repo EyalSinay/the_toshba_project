@@ -11,10 +11,7 @@ export default async function VerificationRequestPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [user, request] = await Promise.all([
-    getCurrentUser(),
-    findVerificationRequestById(id),
-  ]);
+  const [user, request] = await Promise.all([getCurrentUser(), findVerificationRequestById(id)]);
 
   if (!user) redirect(`/login?callbackUrl=/verification-requests/${id}`);
   if (!request) notFound();
@@ -46,9 +43,7 @@ export default async function VerificationRequestPage({
           <p className="mt-1 whitespace-pre-wrap text-sm">{request.message}</p>
         </div>
 
-        <p className="text-xs text-gray-400">
-          נשלח ב-{formatHebrewDate(request.createdAt)}
-        </p>
+        <p className="text-xs text-gray-400">נשלח ב-{formatHebrewDate(request.createdAt)}</p>
       </div>
 
       {canAct && <VerificationActions requestId={id} />}

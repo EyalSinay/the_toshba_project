@@ -3,16 +3,9 @@ import { getCurrentUser } from '@/lib/auth-utils';
 import { findPrintListById } from '@/db/print-list-repository';
 import { PrintListForm } from '@/ui/components/print-list-form';
 
-export default async function EditPrintListPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function EditPrintListPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [currentUser, list] = await Promise.all([
-    getCurrentUser(),
-    findPrintListById(id),
-  ]);
+  const [currentUser, list] = await Promise.all([getCurrentUser(), findPrintListById(id)]);
 
   if (!currentUser) redirect(`/login?callbackUrl=/print-lists/${id}`);
   if (!list) notFound();

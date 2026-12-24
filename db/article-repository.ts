@@ -149,7 +149,8 @@ export async function listArticlesForTable(
   const limit = opts.limit ?? 20;
   const offset = opts.offset ?? 0;
   const sort = opts.sort ?? 'updatedAt';
-  const dir = opts.dir ?? (sort === 'updatedAt' || sort === 'topics' || sort === 'sages' ? 'desc' : 'asc');
+  const dir =
+    opts.dir ?? (sort === 'updatedAt' || sort === 'topics' || sort === 'sages' ? 'desc' : 'asc');
 
   const conds: Prisma.Sql[] = [];
 
@@ -189,16 +190,14 @@ export async function listArticlesForTable(
     // covers the given (bookIndex, sourceIndex). Uses Postgres jsonb_path
     // @? operator (jsonb_path_ops GIN index supports it).
     const fragments = opts.sourceRefs.map(
-      (ref) => Prisma.sql`s."sourcesSnapshot" @? ${
-        `$[*] ? (@.bookIndex == ${ref.bookIndex} && @.startSourceIndex <= ${ref.sourceIndex} && @.endSourceIndex >= ${ref.sourceIndex})`
-      }::jsonpath`,
+      (ref) =>
+        Prisma.sql`s."sourcesSnapshot" @? ${`$[*] ? (@.bookIndex == ${ref.bookIndex} && @.startSourceIndex <= ${ref.sourceIndex} && @.endSourceIndex >= ${ref.sourceIndex})`}::jsonpath`,
     );
     conds.push(Prisma.sql`(${Prisma.join(fragments, ' OR ')})`);
   }
 
-  const whereClause = conds.length > 0
-    ? Prisma.sql`WHERE ${Prisma.join(conds, ' AND ')}`
-    : Prisma.empty;
+  const whereClause =
+    conds.length > 0 ? Prisma.sql`WHERE ${Prisma.join(conds, ' AND ')}` : Prisma.empty;
 
   // Content search needs ArticleRevision joined; otherwise skip the join.
   const contentJoin = opts.searchInContent

@@ -12,7 +12,13 @@ export async function GET(request: NextRequest) {
     const status = (searchParams.get('status') ?? undefined) as UserStatus | undefined;
     const users = await listUsers({ search, status });
     return apiSuccess(
-      users.map((u) => ({ id: u.id, name: u.name, email: u.email, status: u.status, role: u.role })),
+      users.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        status: u.status,
+        role: u.role,
+      })),
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';

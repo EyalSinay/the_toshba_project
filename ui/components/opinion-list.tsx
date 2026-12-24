@@ -76,8 +76,15 @@ export function OpinionList({
       });
       const text = await res.text();
       let json: unknown = null;
-      try { json = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
-      const j = json as { data?: { responseId?: string }; error?: { code?: string; message?: string } } | null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        /* not JSON */
+      }
+      const j = json as {
+        data?: { responseId?: string };
+        error?: { code?: string; message?: string };
+      } | null;
       if (res.ok && j?.data?.responseId) {
         router.push(`/articles/${slug}/opinion/${j.data.responseId}/edit`);
         return;
@@ -190,136 +197,128 @@ export function OpinionList({
       </div>
 
       {/* Cluster multi-select filter */}
-          <div className="relative" ref={filterRef}>
-            <button
-              type="button"
-              onClick={() => setFilterOpen((o) => !o)}
-              disabled={availableClusters.length === 0}
-              className="flex w-full items-center justify-between rounded border border-gray-300 bg-white px-2 py-1 text-sm hover:bg-gray-50 disabled:opacity-50"
-            >
-              <span className="text-gray-700">
-                סינון לפי מקבץ: <span className="font-medium">{selectedCountLabel}</span>
-              </span>
-              <span className="text-gray-400">▾</span>
-            </button>
-            {filterOpen && availableClusters.length > 0 && (
-              <div className="absolute right-0 z-10 mt-1 w-full rounded border border-gray-200 bg-white shadow-lg">
-                <div className="flex items-center justify-between border-b border-gray-100 px-2 py-1">
-                  <button
-                    type="button"
-                    onClick={selectAllClusters}
-                    className="text-xs text-blue-600 hover:underline"
-                  >
-                    בחר הכל
-                  </button>
-                  <button
-                    type="button"
-                    onClick={clearAllClusters}
-                    className="text-xs text-gray-500 hover:underline"
-                  >
-                    נקה הכל
-                  </button>
-                </div>
-                <ul className="max-h-60 overflow-y-auto py-1">
-                  {availableClusters.map((c) => (
-                    <li key={c.id}>
-                      <label className="flex cursor-pointer items-center gap-2 px-2 py-1 text-sm hover:bg-gray-50">
-                        <input
-                          type="checkbox"
-                          checked={isClusterSelected(c.id)}
-                          onChange={() => toggleCluster(c.id)}
-                        />
-                        <span className="flex-1 truncate">{c.title}</span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-
-          {isVerified && (
-            <>
+      <div className="relative" ref={filterRef}>
+        <button
+          type="button"
+          onClick={() => setFilterOpen((o) => !o)}
+          disabled={availableClusters.length === 0}
+          className="flex w-full items-center justify-between rounded border border-gray-300 bg-white px-2 py-1 text-sm hover:bg-gray-50 disabled:opacity-50"
+        >
+          <span className="text-gray-700">
+            סינון לפי מקבץ: <span className="font-medium">{selectedCountLabel}</span>
+          </span>
+          <span className="text-gray-400">▾</span>
+        </button>
+        {filterOpen && availableClusters.length > 0 && (
+          <div className="absolute right-0 z-10 mt-1 w-full rounded border border-gray-200 bg-white shadow-lg">
+            <div className="flex items-center justify-between border-b border-gray-100 px-2 py-1">
               <button
-                onClick={handleCreate}
-                disabled={creating}
-                className="w-full rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                type="button"
+                onClick={selectAllClusters}
+                className="text-xs text-blue-600 hover:underline"
               >
-                {creating ? 'יוצר...' : 'כתוב תגובת דעה'}
+                בחר הכל
               </button>
-              {createError && (
-                <p className="text-xs text-red-600">{createError}</p>
-              )}
-            </>
-          )}
+              <button
+                type="button"
+                onClick={clearAllClusters}
+                className="text-xs text-gray-500 hover:underline"
+              >
+                נקה הכל
+              </button>
+            </div>
+            <ul className="max-h-60 overflow-y-auto py-1">
+              {availableClusters.map((c) => (
+                <li key={c.id}>
+                  <label className="flex cursor-pointer items-center gap-2 px-2 py-1 text-sm hover:bg-gray-50">
+                    <input
+                      type="checkbox"
+                      checked={isClusterSelected(c.id)}
+                      onChange={() => toggleCluster(c.id)}
+                    />
+                    <span className="flex-1 truncate">{c.title}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
 
-          <div className="max-h-[80vh] space-y-4 overflow-y-auto pl-1">
-            {loading && <p className="text-xs text-gray-400">טוען...</p>}
+      {isVerified && (
+        <>
+          <button
+            onClick={handleCreate}
+            disabled={creating}
+            className="w-full rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {creating ? 'יוצר...' : 'כתוב תגובת דעה'}
+          </button>
+          {createError && <p className="text-xs text-red-600">{createError}</p>}
+        </>
+      )}
 
-            {!loading && filteredResponses.length === 0 && (
-              <p className="text-xs text-gray-400">
-                {visibleResponses.length === 0
-                  ? 'אין תגובות דעה עדיין'
-                  : 'אין תגובות דעה התואמות לסינון'}
-              </p>
-            )}
+      <div className="max-h-[80vh] space-y-4 overflow-y-auto pl-1">
+        {loading && <p className="text-xs text-gray-400">טוען...</p>}
 
-            {filteredResponses.map((resp) => {
-              const isStale =
-                articleCurrentRevisionId !== null &&
-                resp.savedAtRevisionId !== articleCurrentRevisionId;
-              const isAuthor = currentUserId === resp.userId;
-              const isOwnedDraft = !resp.published && isAuthor;
-              return (
-                <article
-                  key={resp.id}
-                  className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm"
-                >
-                  <header className="mb-2 flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
-                        <span className="font-medium text-gray-700">
-                          {resp.user.name}
-                        </span>
-                        <span>·</span>
-                        <span className="truncate">{resp.cluster.title}</span>
-                        <span>·</span>
-                        <span>{formatHebrewDate(resp.createdAt)}</span>
-                      </div>
-                      {isOwnedDraft && (
-                        <span className="mt-1 inline-block rounded bg-yellow-100 px-1.5 py-0.5 text-[10px] font-medium text-yellow-800">
-                          טיוטה — לא פורסם
-                        </span>
-                      )}
-                    </div>
-                    <Link
-                      href={`/articles/${slug}/opinion/${resp.id}`}
-                      className="shrink-0 text-xs text-blue-600 hover:underline"
-                    >
-                      פתח
-                    </Link>
-                  </header>
+        {!loading && filteredResponses.length === 0 && (
+          <p className="text-xs text-gray-400">
+            {visibleResponses.length === 0
+              ? 'אין תגובות דעה עדיין'
+              : 'אין תגובות דעה התואמות לסינון'}
+          </p>
+        )}
 
-                  <ContentRenderer
-                    content={resp.content}
-                    isOwner={isAuthor}
-                    imageStatuses={{}}
-                  />
-
-                  {isStale && (
-                    <p className="mt-2 text-[11px] text-gray-400">
-                      נכתב עבור{' '}
-                      <Link
-                        href={`/revisions/${resp.savedAtRevisionId}`}
-                        className="underline hover:text-gray-600"
-                      >
-                        מהדורה ישנה
-                      </Link>
-                    </p>
+        {filteredResponses.map((resp) => {
+          const isStale =
+            articleCurrentRevisionId !== null &&
+            resp.savedAtRevisionId !== articleCurrentRevisionId;
+          const isAuthor = currentUserId === resp.userId;
+          const isOwnedDraft = !resp.published && isAuthor;
+          return (
+            <article
+              key={resp.id}
+              className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm"
+            >
+              <header className="mb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
+                    <span className="font-medium text-gray-700">{resp.user.name}</span>
+                    <span>·</span>
+                    <span className="truncate">{resp.cluster.title}</span>
+                    <span>·</span>
+                    <span>{formatHebrewDate(resp.createdAt)}</span>
+                  </div>
+                  {isOwnedDraft && (
+                    <span className="mt-1 inline-block rounded bg-yellow-100 px-1.5 py-0.5 text-[10px] font-medium text-yellow-800">
+                      טיוטה — לא פורסם
+                    </span>
                   )}
-                </article>
-              );
-            })}
+                </div>
+                <Link
+                  href={`/articles/${slug}/opinion/${resp.id}`}
+                  className="shrink-0 text-xs text-blue-600 hover:underline"
+                >
+                  פתח
+                </Link>
+              </header>
+
+              <ContentRenderer content={resp.content} isOwner={isAuthor} imageStatuses={{}} />
+
+              {isStale && (
+                <p className="mt-2 text-[11px] text-gray-400">
+                  נכתב עבור{' '}
+                  <Link
+                    href={`/revisions/${resp.savedAtRevisionId}`}
+                    className="underline hover:text-gray-600"
+                  >
+                    מהדורה ישנה
+                  </Link>
+                </p>
+              )}
+            </article>
+          );
+        })}
       </div>
     </aside>
   );

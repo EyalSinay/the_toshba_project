@@ -40,9 +40,10 @@ export default async function RevisionFallbackPage({
   }
 
   const canEdit = isOwner && (revision.status === 'Draft' || revision.status === 'Pending');
-  const pendingMcr = isOwner && revision.status === 'Pending'
-    ? await findPendingRequestByRevision(revisionId)
-    : null;
+  const pendingMcr =
+    isOwner && revision.status === 'Pending'
+      ? await findPendingRequestByRevision(revisionId)
+      : null;
 
   const imageStatuses = await getImageStatusMap(revisionId);
 
@@ -61,17 +62,13 @@ export default async function RevisionFallbackPage({
         <div className="flex items-center gap-3">
           <StatusBadge type="requestStatus" value={revision.status} />
           {canEdit && (
-            <EditRevisionButton
-              revisionId={revisionId}
-              editUrl={`/revisions/${revisionId}/edit`}
-            />
+            <EditRevisionButton revisionId={revisionId} editUrl={`/revisions/${revisionId}/edit`} />
           )}
         </div>
       </div>
 
       <p className="mb-4 text-sm text-gray-500">
-        {revision.createdBy.name} ·{' '}
-        {formatHebrewDate(revision.createdAt)}
+        {revision.createdBy.name} · {formatHebrewDate(revision.createdAt)}
       </p>
 
       {revision.status === 'Obsolete' && (
@@ -98,10 +95,7 @@ export default async function RevisionFallbackPage({
           </div>
 
           <div className="mt-4">
-            <RevisionImages
-              revisionId={revisionId}
-              currentUserId={currentUser?.id ?? null}
-            />
+            <RevisionImages revisionId={revisionId} currentUserId={currentUser?.id ?? null} />
           </div>
 
           {revision.status === 'Pending' && (
@@ -120,10 +114,7 @@ export default async function RevisionFallbackPage({
                     userRole={currentUser.role}
                     revisionStatus={revision.status}
                   />
-                  <MinorChangeReview
-                    revisionId={revisionId}
-                    userRole={currentUser.role}
-                  />
+                  <MinorChangeReview revisionId={revisionId} userRole={currentUser.role} />
                 </>
               )}
               {isOwner && (
@@ -138,11 +129,7 @@ export default async function RevisionFallbackPage({
 
         {/* Entity sidebar (sources, topics, references, sages) */}
         <aside className="w-44 shrink-0">
-          <ContentSidebar
-            readOnly
-            snapshot={revision.snapshot}
-            content={revision.content}
-          />
+          <ContentSidebar readOnly snapshot={revision.snapshot} content={revision.content} />
         </aside>
       </div>
     </main>

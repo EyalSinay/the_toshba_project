@@ -19,7 +19,9 @@ export async function GET(request: NextRequest) {
     const data = await res.json();
     const heArr = data?.he;
     const heText = Array.isArray(heArr) ? heArr.join(' ') : (heArr ?? '');
-    const cleaned = String(heText).replace(/<[^>]+>/g, '').trim();
+    const cleaned = String(heText)
+      .replace(/<[^>]+>/g, '')
+      .trim();
 
     return apiSuccess({ text: cleaned });
   } catch {

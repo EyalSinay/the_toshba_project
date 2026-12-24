@@ -64,9 +64,7 @@ export function useSourceRangeText(
       const promises = sources.map(async (source, idx) => {
         if (cache.has(source.path)) return { idx, text: cache.get(source.path)! };
         try {
-          const res = await fetch(
-            `/api/source-text?path=${encodeURIComponent(source.path)}`,
-          );
+          const res = await fetch(`/api/source-text?path=${encodeURIComponent(source.path)}`);
           const json = await res.json();
           const text = json?.data?.text ?? '';
           cache.set(source.path, text);

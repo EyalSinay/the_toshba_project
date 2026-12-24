@@ -5,11 +5,7 @@ import { TopicsSidebar } from './topics-sidebar';
 import { SagesSidebar } from './sages-sidebar';
 import { SourcesSidebar, type SidebarBodySource } from './sources-sidebar';
 import { ReferencesSidebar } from './references-sidebar';
-import type {
-  SnapshotTag,
-  ReferenceTag,
-  SourceSnapshotItem,
-} from '@/ui/hooks/use-editor-state';
+import type { SnapshotTag, ReferenceTag, SourceSnapshotItem } from '@/ui/hooks/use-editor-state';
 import {
   deriveAbstractTopics,
   deriveAbstractSages,
@@ -60,15 +56,9 @@ export function ContentSidebar(props: ContentSidebarProps) {
         const numbers = deriveSourceNumbers(props.content);
         return {
           bodyTopics: deriveBodyTopics(props.snapshot.topicsSnapshot, props.content),
-          abstractTopics: deriveAbstractTopics(
-            props.snapshot.topicsSnapshot,
-            props.content,
-          ),
+          abstractTopics: deriveAbstractTopics(props.snapshot.topicsSnapshot, props.content),
           bodySages: deriveBodySages(props.snapshot.sagesSnapshot, props.content),
-          abstractSages: deriveAbstractSages(
-            props.snapshot.sagesSnapshot,
-            props.content,
-          ),
+          abstractSages: deriveAbstractSages(props.snapshot.sagesSnapshot, props.content),
           bodySources: deriveBodySources(props.snapshot.sourcesSnapshot, props.content).map(
             (s): SidebarBodySource => ({
               id: s.id,
@@ -85,14 +75,8 @@ export function ContentSidebar(props: ContentSidebarProps) {
               },
             }),
           ),
-          abstractSources: deriveAbstractSources(
-            props.snapshot.sourcesSnapshot,
-            props.content,
-          ),
-          bodyReferences: deriveBodyReferences(
-            props.snapshot.referencesSnapshot,
-            props.content,
-          ),
+          abstractSources: deriveAbstractSources(props.snapshot.sourcesSnapshot, props.content),
+          bodyReferences: deriveBodyReferences(props.snapshot.referencesSnapshot, props.content),
           abstractReferences: deriveAbstractReferences(
             props.snapshot.referencesSnapshot,
             props.content,

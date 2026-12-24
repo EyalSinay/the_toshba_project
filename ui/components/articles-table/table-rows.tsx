@@ -16,9 +16,7 @@ interface TagItem {
 
 function joinSnapshot(arr: unknown, getter: (item: unknown) => string | undefined): string {
   if (!Array.isArray(arr)) return '—';
-  const texts = arr
-    .map(getter)
-    .filter((s): s is string => typeof s === 'string' && s.length > 0);
+  const texts = arr.map(getter).filter((s): s is string => typeof s === 'string' && s.length > 0);
   return texts.length === 0 ? '—' : texts.join(', ');
 }
 

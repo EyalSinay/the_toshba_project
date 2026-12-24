@@ -34,8 +34,6 @@ export async function rejectImage(input: RejectImageInput): Promise<void> {
     type: 'IMAGE_REJECTED',
     entityType: 'Image',
     entityId: input.imageId,
-    message: input.note
-      ? `התמונה שהעלית נדחתה: ${input.note}`
-      : 'התמונה שהעלית נדחתה',
+    message: input.note ? `התמונה שהעלית נדחתה: ${input.note}` : 'התמונה שהעלית נדחתה',
   });
 }

@@ -3,11 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { DbSourceItem } from '@/ui/hooks/use-sources';
 import { useSourceRangeText } from '@/ui/hooks/use-source-range-text';
-import {
-  snapSelectionToWords,
-  splitToWords,
-  type SelectedRange,
-} from '@/lib/word-range';
+import { snapSelectionToWords, splitToWords, type SelectedRange } from '@/lib/word-range';
 
 interface SourceRangeViewerProps {
   /**
@@ -111,27 +107,19 @@ export function SourceRangeViewer({
         style={{ userSelect: 'text' }}
       >
         {sources.length === 0 && (
-          <p className="text-xs text-gray-400">
-            בחר מקור התחלה ברשימה כדי לטעון את הטקסט.
-          </p>
+          <p className="text-xs text-gray-400">בחר מקור התחלה ברשימה כדי לטעון את הטקסט.</p>
         )}
         {sources.length > 0 && loading && entries.every((e) => e.text === null) && (
           <p className="text-xs text-gray-400">טוען טקסט...</p>
         )}
         {wordBlocks.map((block, blockIdx) => (
           <div key={block.source.id} className={blockIdx > 0 ? 'mt-6' : ''}>
-            <p className="mb-1 text-[10px] font-medium text-gray-500">
-              {block.source.label}
-            </p>
+            <p className="mb-1 text-[10px] font-medium text-gray-500">{block.source.label}</p>
             {block.words === null ? (
               <span className="text-xs text-gray-400">טוען...</span>
             ) : (
               block.words.map((word, wIdx) => {
-                const selected = isWordInSelection(
-                  block.source.sourceIndex,
-                  wIdx,
-                  selection,
-                );
+                const selected = isWordInSelection(block.source.sourceIndex, wIdx, selection);
                 return (
                   <span key={wIdx}>
                     <span
@@ -139,9 +127,7 @@ export function SourceRangeViewer({
                       data-source-index={block.source.sourceIndex}
                       data-word-index={wIdx}
                       className={
-                        selected
-                          ? 'bg-amber-300 rounded px-0.5 cursor-text'
-                          : 'cursor-text'
+                        selected ? 'bg-amber-300 rounded px-0.5 cursor-text' : 'cursor-text'
                       }
                     >
                       {word}
@@ -176,8 +162,7 @@ export function SourceRangeViewer({
         </div>
         {selection ? (
           <span className="text-[11px] text-gray-500">
-            סומנו{' '}
-            {countSelectedWords(wordBlocks, selection)} מילים
+            סומנו {countSelectedWords(wordBlocks, selection)} מילים
           </span>
         ) : (
           <span className="text-[11px] text-amber-700">בחר מילים כדי להמשיך</span>

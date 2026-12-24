@@ -36,7 +36,9 @@ export function OpinionViewActions({
       try {
         const j = JSON.parse(text) as { error?: { message?: string } };
         if (j.error?.message) msg = j.error.message;
-      } catch { /* not JSON */ }
+      } catch {
+        /* not JSON */
+      }
       setError(msg);
       return false;
     }

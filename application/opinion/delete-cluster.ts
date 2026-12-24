@@ -19,7 +19,11 @@ export async function deleteOpinionCluster(input: DeleteClusterInput): Promise<v
   if (!cluster) throw new Error('Cluster not found');
 
   const guard = canEditCluster(
-    { id: cluster.id, ownerUserId: cluster.ownerUserId, visibility: cluster.visibility as ClusterVisibility },
+    {
+      id: cluster.id,
+      ownerUserId: cluster.ownerUserId,
+      visibility: cluster.visibility as ClusterVisibility,
+    },
     input.user.id,
   );
   if (!guard.success) throw new Error(guard.error);
@@ -46,10 +50,7 @@ export async function deleteOpinionCluster(input: DeleteClusterInput): Promise<v
       throw new Error('Only your own clusters can receive moved responses');
     }
 
-    movedCount = await reassignResponsesBetweenClusters(
-      input.clusterId,
-      input.targetClusterId,
-    );
+    movedCount = await reassignResponsesBetweenClusters(input.clusterId, input.targetClusterId);
   }
 
   await dbDelete(input.clusterId);

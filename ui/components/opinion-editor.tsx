@@ -53,7 +53,9 @@ export function OpinionEditor({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ published: false }),
-      }).catch(() => { /* best effort */ });
+      }).catch(() => {
+        /* best effort */
+      });
     }
   }, [initialPublished, responseId]);
 
@@ -79,10 +81,7 @@ export function OpinionEditor({
   const { activePanel, closePanel } = useEditorPanels(editor);
 
   // Opinions don't persist abstract entries — the sidebar reflects body only.
-  const {
-    snapshot,
-    bodySources,
-  } = useEditorState(editor, sources);
+  const { snapshot, bodySources } = useEditorState(editor, sources);
   const noopRemove = useCallback(() => {}, []);
 
   // ── Auto-save ───────────────────────────────────────────
@@ -147,7 +146,9 @@ export function OpinionEditor({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: editor.getJSON(), published: false }),
-      }).catch(() => { /* best effort */ });
+      }).catch(() => {
+        /* best effort */
+      });
     };
   }, [editor, responseId]);
 
@@ -180,10 +181,7 @@ export function OpinionEditor({
 
   return (
     <div className="space-y-4">
-      <OpinionClusterControls
-        responseId={responseId}
-        initialClusterId={initialClusterId}
-      />
+      <OpinionClusterControls responseId={responseId} initialClusterId={initialClusterId} />
 
       {/* Editor + Sidebar layout */}
       <div className="flex gap-4" dir="rtl">
@@ -202,12 +200,8 @@ export function OpinionEditor({
                       onClose={closePanel}
                     />
                   )}
-                  {activePanel === 'topics' && (
-                    <TopicsPanel editor={editor} onClose={closePanel} />
-                  )}
-                  {activePanel === 'sages' && (
-                    <SagesPanel editor={editor} onClose={closePanel} />
-                  )}
+                  {activePanel === 'topics' && <TopicsPanel editor={editor} onClose={closePanel} />}
+                  {activePanel === 'sages' && <SagesPanel editor={editor} onClose={closePanel} />}
                   {activePanel === 'references' && (
                     <ReferencesPanel editor={editor} onClose={closePanel} />
                   )}
@@ -217,10 +211,7 @@ export function OpinionEditor({
 
             <div className="bg-gray-100 px-4 py-6 rounded-b-lg">
               <div className="mx-auto max-w-360 rounded-sm bg-white shadow-md">
-                <div
-                  className="prose prose-sm max-w-none px-10 py-8"
-                  dir="rtl"
-                >
+                <div className="prose prose-sm max-w-none px-10 py-8" dir="rtl">
                   <EditorContent editor={editor} />
                 </div>
               </div>
@@ -255,11 +246,7 @@ export function OpinionEditor({
           {saveStatus === 'error' && (
             <span className="text-red-600">
               שמירה נכשלה.{' '}
-              <button
-                type="button"
-                onClick={retrySave}
-                className="underline hover:text-red-700"
-              >
+              <button type="button" onClick={retrySave} className="underline hover:text-red-700">
                 נסה שוב
               </button>
             </span>

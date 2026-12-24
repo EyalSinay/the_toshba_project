@@ -32,9 +32,7 @@ interface EntityMergePanelProps {
 }
 
 async function fetchEntities(endpoint: string, search: string): Promise<Entity[]> {
-  const url = search.trim()
-    ? `${endpoint}?search=${encodeURIComponent(search.trim())}`
-    : endpoint;
+  const url = search.trim() ? `${endpoint}?search=${encodeURIComponent(search.trim())}` : endpoint;
   const res = await fetch(url);
   if (!res.ok) return [];
   const json = (await res.json()) as { data?: Entity[] };
@@ -133,11 +131,7 @@ export function EntityMergePanel({
         <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
           מוזג בהצלחה: &quot;{lastResult.victimText}&quot; → &quot;{lastResult.winnerText}&quot;.
           עודכנו {lastResult.affectedSnapshots} snapshots ו-{lastResult.affectedRevisions} גרסאות.
-          <button
-            type="button"
-            onClick={() => setLastResult(null)}
-            className="mr-3 underline"
-          >
+          <button type="button" onClick={() => setLastResult(null)} className="mr-3 underline">
             סגור
           </button>
         </div>
@@ -221,8 +215,8 @@ export function EntityMergePanel({
       >
         <div className="space-y-3">
           <p className="text-sm text-gray-700">
-            בחר את ה{labels.singular} ש&quot;ישרוד&quot;. כל ה-snapshots וכל הופעות
-            ה{labels.singular} בגוף הגרסאות יעודכנו, וה{labels.singular} הנוכחי יימחק.{' '}
+            בחר את ה{labels.singular} ש&quot;ישרוד&quot;. כל ה-snapshots וכל הופעות ה
+            {labels.singular} בגוף הגרסאות יעודכנו, וה{labels.singular} הנוכחי יימחק.{' '}
             <strong>פעולה זו אינה הפיכה.</strong>
           </p>
 

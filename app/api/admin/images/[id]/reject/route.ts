@@ -8,10 +8,7 @@ const rejectSchema = z.object({
   note: z.string().optional(),
 });
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireRole('Admin', 'Senior', 'Moderator');
     const { id } = await params;

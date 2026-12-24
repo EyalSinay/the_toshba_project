@@ -11,10 +11,7 @@ export default async function EditOpinionPage({
   params: Promise<{ slug: string; id: string }>;
 }) {
   const { slug, id } = await params;
-  const [response, currentUser] = await Promise.all([
-    findResponseById(id),
-    getCurrentUser(),
-  ]);
+  const [response, currentUser] = await Promise.all([findResponseById(id), getCurrentUser()]);
 
   if (!response) notFound();
   if (!currentUser) redirect(`/login?callbackUrl=/articles/${slug}/opinion/${id}/edit`);

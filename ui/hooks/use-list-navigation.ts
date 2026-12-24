@@ -10,10 +10,7 @@ export interface ListNavigation<T> {
   setItemRef: (key: string) => (el: HTMLElement | null) => void;
 }
 
-export function useListNavigation<T>(
-  items: T[],
-  getKey: (item: T) => string,
-): ListNavigation<T> {
+export function useListNavigation<T>(items: T[], getKey: (item: T) => string): ListNavigation<T> {
   const [activeKey, setActiveKey] = useState<string | null>(() =>
     items[0] ? getKey(items[0]) : null,
   );
@@ -29,8 +26,7 @@ export function useListNavigation<T>(
     }
   }, [items, activeKey, getKey]);
 
-  const activeIndex =
-    activeKey === null ? -1 : items.findIndex((it) => getKey(it) === activeKey);
+  const activeIndex = activeKey === null ? -1 : items.findIndex((it) => getKey(it) === activeKey);
 
   useEffect(() => {
     if (activeKey === null) return;
@@ -43,8 +39,7 @@ export function useListNavigation<T>(
       if (items.length === 0) return false;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        const next =
-          activeIndex < 0 || activeIndex >= items.length - 1 ? 0 : activeIndex + 1;
+        const next = activeIndex < 0 || activeIndex >= items.length - 1 ? 0 : activeIndex + 1;
         setActiveKey(getKey(items[next]));
         return true;
       }

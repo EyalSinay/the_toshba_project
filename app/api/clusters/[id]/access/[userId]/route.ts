@@ -16,7 +16,11 @@ export async function DELETE(
     if (!cluster) return ApiErrors.notFound('Cluster not found');
 
     const guard = canManageClusterAccess(
-      { id: cluster.id, ownerUserId: cluster.ownerUserId, visibility: cluster.visibility as ClusterVisibility },
+      {
+        id: cluster.id,
+        ownerUserId: cluster.ownerUserId,
+        visibility: cluster.visibility as ClusterVisibility,
+      },
       user.id,
     );
     if (!guard.success) return ApiErrors.forbidden(guard.error);

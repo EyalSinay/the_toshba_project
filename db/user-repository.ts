@@ -58,10 +58,7 @@ export async function updateUserGoogleId(userId: string, googleId: string): Prom
   });
 }
 
-export async function updateUserStatus(
-  userId: string,
-  status: UserStatus,
-): Promise<DbUser> {
+export async function updateUserStatus(userId: string, status: UserStatus): Promise<DbUser> {
   return prisma.user.update({
     where: { id: userId },
     data: { status },
@@ -69,10 +66,7 @@ export async function updateUserStatus(
   });
 }
 
-export async function updateUserRole(
-  userId: string,
-  role: UserRole,
-): Promise<DbUser> {
+export async function updateUserRole(userId: string, role: UserRole): Promise<DbUser> {
   return prisma.user.update({
     where: { id: userId },
     data: { role },

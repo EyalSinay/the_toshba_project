@@ -2,10 +2,7 @@ import { requireVerified } from '@/lib/auth-utils';
 import { apiSuccess, ApiErrors } from '@/lib/api-error';
 import { createAgreement } from '@/application/agreement/create-agreement';
 
-export async function POST(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireVerified();
     const { id: revisionId } = await params;

@@ -9,11 +9,7 @@ interface RevisionActionsProps {
   revisionStatus: string;
 }
 
-export function RevisionActions({
-  revisionId,
-  userRole,
-  revisionStatus,
-}: RevisionActionsProps) {
+export function RevisionActions({ revisionId, userRole, revisionStatus }: RevisionActionsProps) {
   const router = useRouter();
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);

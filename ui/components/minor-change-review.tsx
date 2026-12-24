@@ -41,14 +41,11 @@ export function MinorChangeReview({ revisionId, userRole }: MinorChangeReviewPro
     setError('');
     setActing(requestId);
     try {
-      const res = await fetch(
-        `/api/revisions/${revisionId}/minor-change/${requestId}/${action}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({}),
-        },
-      );
+      const res = await fetch(`/api/revisions/${revisionId}/minor-change/${requestId}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
       if (res.ok) {
         router.refresh();
         setRequests((prev) => prev.filter((r) => r.id !== requestId));
@@ -65,13 +62,9 @@ export function MinorChangeReview({ revisionId, userRole }: MinorChangeReviewPro
     <div className="space-y-2" dir="rtl">
       <p className="text-sm font-medium text-amber-800">בקשות שינוי מינורי</p>
       {pendingRequests.map((req) => (
-        <div
-          key={req.id}
-          className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm"
-        >
+        <div key={req.id} className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
           <p className="mb-1 text-xs text-gray-500">
-            {req.requestedBy.name} ·{' '}
-            {formatHebrewDate(req.createdAt)}
+            {req.requestedBy.name} · {formatHebrewDate(req.createdAt)}
           </p>
           <p className="mb-2 text-gray-700">{req.message}</p>
           <div className="flex gap-2">

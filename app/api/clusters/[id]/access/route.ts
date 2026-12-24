@@ -2,11 +2,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireAuth } from '@/lib/auth-utils';
 import { apiSuccess, ApiErrors } from '@/lib/api-error';
-import {
-  findClusterById,
-  listClusterAccessUsers,
-  addClusterAccess,
-} from '@/db/opinion-repository';
+import { findClusterById, listClusterAccessUsers, addClusterAccess } from '@/db/opinion-repository';
 import { canManageClusterAccess } from '@/domain/opinion/rules';
 import { createNotification } from '@/db/notification-repository';
 import type { ClusterVisibility } from '@/domain/types';
@@ -15,10 +11,7 @@ const addSchema = z.object({
   userId: z.string().min(1),
 });
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth();
     const { id } = await params;
@@ -26,7 +19,11 @@ export async function GET(
     if (!cluster) return ApiErrors.notFound('Cluster not found');
 
     const guard = canManageClusterAccess(
-      { id: cluster.id, ownerUserId: cluster.ownerUserId, visibility: cluster.visibility as ClusterVisibility },
+      {
+        id: cluster.id,
+        ownerUserId: cluster.ownerUserId,
+        visibility: cluster.visibility as ClusterVisibility,
+      },
       user.id,
     );
     if (!guard.success) return ApiErrors.forbidden(guard.error);
@@ -40,10 +37,7 @@ export async function GET(
   }
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth();
     const { id } = await params;
@@ -59,7 +53,11 @@ export async function POST(
     if (!cluster) return ApiErrors.notFound('Cluster not found');
 
     const guard = canManageClusterAccess(
-      { id: cluster.id, ownerUserId: cluster.ownerUserId, visibility: cluster.visibility as ClusterVisibility },
+      {
+        id: cluster.id,
+        ownerUserId: cluster.ownerUserId,
+        visibility: cluster.visibility as ClusterVisibility,
+      },
       user.id,
     );
     if (!guard.success) return ApiErrors.forbidden(guard.error);

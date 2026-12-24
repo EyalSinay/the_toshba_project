@@ -43,10 +43,7 @@ export async function listImages(opts: { status?: ImageStatus } = {}): Promise<D
   });
 }
 
-export async function updateImageStatus(
-  id: string,
-  status: ImageStatus,
-): Promise<DbImage> {
+export async function updateImageStatus(id: string, status: ImageStatus): Promise<DbImage> {
   return prisma.image.update({
     where: { id },
     data: { status },

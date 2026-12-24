@@ -32,12 +32,9 @@ export async function POST(request: NextRequest) {
     return apiSuccess({ revisionId }, 201);
   } catch (err) {
     if (err instanceof ActiveRevisionAlreadyExistsError) {
-      return apiError(
-        'ACTIVE_REVISION_ALREADY_EXISTS',
-        err.message,
-        409,
-        { existingRevisionId: err.existingRevisionId },
-      );
+      return apiError('ACTIVE_REVISION_ALREADY_EXISTS', err.message, 409, {
+        existingRevisionId: err.existingRevisionId,
+      });
     }
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED' || msg === 'FORBIDDEN') return ApiErrors.unauthorized();

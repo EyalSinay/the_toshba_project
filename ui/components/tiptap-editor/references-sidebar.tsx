@@ -54,9 +54,7 @@ export function ReferencesSidebar({
               {ref.title}
             </a>
             <div className="flex items-center gap-1">
-              {ref.abstract && (
-                <span className="text-xs text-gray-400">[רקע]</span>
-              )}
+              {ref.abstract && <span className="text-xs text-gray-400">[רקע]</span>}
               {!readOnly && (
                 <button
                   type="button"

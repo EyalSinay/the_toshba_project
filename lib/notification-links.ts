@@ -1,7 +1,4 @@
-export function getNotificationLink(
-  entityType: string,
-  entityId: string,
-): string | null {
+export function getNotificationLink(entityType: string, entityId: string): string | null {
   switch (entityType) {
     case 'ArticleRevision':
       return `/revisions/${entityId}`;

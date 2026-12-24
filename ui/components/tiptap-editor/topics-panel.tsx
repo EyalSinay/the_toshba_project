@@ -33,9 +33,7 @@ export function TopicsPanel({ editor, onAbstractAdd, onClose }: TopicsPanelProps
   }, [onClose]);
 
   const { from, to, empty } = editor.state.selection;
-  const selectedText = empty
-    ? undefined
-    : editor.state.doc.textBetween(from, to);
+  const selectedText = empty ? undefined : editor.state.doc.textBetween(from, to);
 
   async function createTopic(): Promise<SnapshotTag | null> {
     const res = await fetch('/api/topics', {
@@ -133,9 +131,7 @@ export function TopicsPanel({ editor, onAbstractAdd, onClose }: TopicsPanelProps
       </div>
 
       <div className="max-h-48 overflow-y-auto">
-        {loading && (
-          <p className="px-3 py-2 text-xs text-gray-400">מחפש...</p>
-        )}
+        {loading && <p className="px-3 py-2 text-xs text-gray-400">מחפש...</p>}
         {results.map((topic, index) => (
           <div
             key={topic.id}
@@ -178,7 +174,7 @@ export function TopicsPanel({ editor, onAbstractAdd, onClose }: TopicsPanelProps
               <button
                 type="button"
                 className="shrink-0 border-r border-gray-100 px-2 py-2 text-xs text-gray-500 hover:bg-blue-100 hover:text-blue-700 disabled:opacity-50"
-                title='צור והוסף לרשימה בלבד (ללא הכנסה לגוף)'
+                title="צור והוסף לרשימה בלבד (ללא הכנסה לגוף)"
                 onClick={handleCreateAbstract}
                 disabled={creating}
               >

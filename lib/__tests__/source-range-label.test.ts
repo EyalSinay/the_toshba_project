@@ -15,21 +15,21 @@ describe('buildSourceRangeLabel', () => {
   });
 
   it('keeps the multi-word book prefix on a same-chapter range', () => {
-    expect(
-      buildSourceRangeLabel('תלמוד בבלי ברכות ב׳:א׳', 'תלמוד בבלי ברכות ב׳:ב׳'),
-    ).toBe('תלמוד בבלי ברכות ב׳:א׳-ב׳');
+    expect(buildSourceRangeLabel('תלמוד בבלי ברכות ב׳:א׳', 'תלמוד בבלי ברכות ב׳:ב׳')).toBe(
+      'תלמוד בבלי ברכות ב׳:א׳-ב׳',
+    );
   });
 
   it('keeps the multi-word book prefix on a cross-chapter range', () => {
-    expect(
-      buildSourceRangeLabel('שלחן ערוך אורח חיים א׳:א׳', 'שלחן ערוך אורח חיים ב׳:ב׳'),
-    ).toBe('שלחן ערוך אורח חיים א׳:א׳-ב׳:ב׳');
+    expect(buildSourceRangeLabel('שלחן ערוך אורח חיים א׳:א׳', 'שלחן ערוך אורח חיים ב׳:ב׳')).toBe(
+      'שלחן ערוך אורח חיים א׳:א׳-ב׳:ב׳',
+    );
   });
 
   it('handles ranges that span amudim (Talmud daf-letter form)', () => {
-    expect(
-      buildSourceRangeLabel('תלמוד בבלי ברכות ב׳:א', 'תלמוד בבלי ברכות ב׳:ב'),
-    ).toBe('תלמוד בבלי ברכות ב׳:א-ב');
+    expect(buildSourceRangeLabel('תלמוד בבלי ברכות ב׳:א', 'תלמוד בבלי ברכות ב׳:ב')).toBe(
+      'תלמוד בבלי ברכות ב׳:א-ב',
+    );
   });
 
   it('handles a range with no shared characters by returning start-end joined', () => {

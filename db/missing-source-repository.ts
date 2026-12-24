@@ -50,9 +50,9 @@ export interface DbMissingSourceWithContext {
   };
 }
 
-export async function listAllMissingSources(opts: { limit?: number } = {}): Promise<
-  DbMissingSourceWithContext[]
-> {
+export async function listAllMissingSources(
+  opts: { limit?: number } = {},
+): Promise<DbMissingSourceWithContext[]> {
   const limit = opts.limit ?? 200;
   return prisma.missingSources.findMany({
     select: {

@@ -26,8 +26,7 @@ export default async function AdminImageDetailPage({
         </div>
         <div className="p-4">
           <p className="text-sm text-gray-600">
-            העלה: {image.uploadedBy.name} ·{' '}
-            {formatHebrewDate(image.createdAt)}
+            העלה: {image.uploadedBy.name} · {formatHebrewDate(image.createdAt)}
           </p>
           <p className="text-sm text-gray-500">גרסה: {image.revision.title}</p>
           <p className="mt-1 text-xs text-gray-400">סטטוס: {image.status}</p>

@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  isActiveRevisionStatus,
-  countsTowardActiveLimit,
-} from '../revision/active-uniqueness';
+import { isActiveRevisionStatus, countsTowardActiveLimit } from '../revision/active-uniqueness';
 import type { RevisionStatus } from '../types';
 
 describe('revision active uniqueness rules', () => {

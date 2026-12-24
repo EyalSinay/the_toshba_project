@@ -27,8 +27,10 @@ export function RegisterForm() {
 
       if (!data.success) {
         const msg = data.error?.details?.fields
-          ? Object.values(data.error.details.fields as Record<string, string[]>).flat().join(', ')
-          : data.error?.message ?? 'שגיאה בהרשמה';
+          ? Object.values(data.error.details.fields as Record<string, string[]>)
+              .flat()
+              .join(', ')
+          : (data.error?.message ?? 'שגיאה בהרשמה');
         setError(msg);
         setLoading(false);
         return;
@@ -55,9 +57,7 @@ export function RegisterForm() {
     <div className="mx-auto w-full max-w-sm space-y-6">
       <h1 className="text-center text-2xl font-bold">הרשמה</h1>
 
-      {error && (
-        <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>
-      )}
+      {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

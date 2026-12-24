@@ -46,9 +46,7 @@ export function SagesSidebar({
           >
             <span className="text-xs text-green-800">{sage.text}</span>
             <div className="flex items-center gap-1">
-              {sage.abstract && (
-                <span className="text-xs text-gray-400">[רקע]</span>
-              )}
+              {sage.abstract && <span className="text-xs text-gray-400">[רקע]</span>}
               {!readOnly && (
                 <button
                   type="button"

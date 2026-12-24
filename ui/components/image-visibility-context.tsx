@@ -20,9 +20,7 @@ export function ImageVisibilityProvider({
   children: React.ReactNode;
 }) {
   return (
-    <ImageVisibilityContext.Provider value={value}>
-      {children}
-    </ImageVisibilityContext.Provider>
+    <ImageVisibilityContext.Provider value={value}>{children}</ImageVisibilityContext.Provider>
   );
 }
 

@@ -12,7 +12,9 @@ export function LoginForm() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(errorParam === 'CredentialsSignin' ? 'אימייל או סיסמה שגויים' : '');
+  const [error, setError] = useState(
+    errorParam === 'CredentialsSignin' ? 'אימייל או סיסמה שגויים' : '',
+  );
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -40,9 +42,7 @@ export function LoginForm() {
     <div className="mx-auto w-full max-w-sm space-y-6">
       <h1 className="text-center text-2xl font-bold">התחברות</h1>
 
-      {error && (
-        <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>
-      )}
+      {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

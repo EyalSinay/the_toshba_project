@@ -56,9 +56,7 @@ export async function createMinorChangeRequest(data: {
   });
 }
 
-export async function findMinorChangeRequestById(
-  id: string,
-): Promise<DbMinorChangeRequest | null> {
+export async function findMinorChangeRequestById(id: string): Promise<DbMinorChangeRequest | null> {
   return prisma.minorChangeRequest.findUnique({
     where: { id },
     select: REQUEST_SELECT,

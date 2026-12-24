@@ -1,6 +1,10 @@
 import type { DomainUser, RevisionStatus } from '@/domain/types';
 import { canEditRevision, getEditPolicy, type EditPolicy } from '@/domain/revision/editing';
-import { findRevisionById, updateRevisionContent, type SnapshotInput } from '@/db/revision-repository';
+import {
+  findRevisionById,
+  updateRevisionContent,
+  type SnapshotInput,
+} from '@/db/revision-repository';
 import { countAgreementsByRevision, deleteAgreementsByRevision } from '@/db/agreement-repository';
 import { createAuditLog } from '@/db/audit-log-repository';
 

@@ -9,11 +9,7 @@ import { getCurrentUser } from '@/lib/auth-utils';
 import { StatusBadge } from '@/ui/components/status-badge';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
 
-export default async function UserProfilePage({
-  params,
-}: {
-  params: Promise<{ userId: string }>;
-}) {
+export default async function UserProfilePage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
   const [user, verification, currentUser] = await Promise.all([
     findUserById(userId),
@@ -51,24 +47,24 @@ export default async function UserProfilePage({
         {activeVerification && (
           <p className="text-sm text-gray-600">
             אומת על ידי{' '}
-            <a href={`/users/${activeVerification.verifiedBy.id}`} className="font-medium underline">
+            <a
+              href={`/users/${activeVerification.verifiedBy.id}`}
+              className="font-medium underline"
+            >
               {activeVerification.verifiedBy.name}
             </a>{' '}
-            בתאריך{' '}
-            {formatHebrewDate(activeVerification.createdAt)}
+            בתאריך {formatHebrewDate(activeVerification.createdAt)}
           </p>
         )}
 
-        {user.status === 'PendingVerification' &&
-          isOwnProfile &&
-          !viewerPendingRequest && (
-            <a
-              href="/verification/request"
-              className="mt-4 inline-block rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-            >
-              בקש אימות
-            </a>
-          )}
+        {user.status === 'PendingVerification' && isOwnProfile && !viewerPendingRequest && (
+          <a
+            href="/verification/request"
+            className="mt-4 inline-block rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            בקש אימות
+          </a>
+        )}
 
         {!isOwnProfile && isVerifierOfViewerPending && (
           <a

@@ -43,8 +43,7 @@ export function splitToWords(text: string): string[] {
  * ancestor exists (selection in a gap, inside the spacer, etc.).
  */
 export function readWordCoordFromNode(node: Node | null): WordCoord | null {
-  let el: Element | null =
-    node instanceof Element ? node : (node?.parentElement ?? null);
+  let el: Element | null = node instanceof Element ? node : (node?.parentElement ?? null);
   while (el && !el.hasAttribute('data-word-index')) {
     el = el.parentElement;
   }

@@ -13,16 +13,9 @@ const NAV_ITEMS = [
   { href: '/admin/users', label: 'משתמשים' },
 ];
 
-export default async function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
-  if (
-    !user ||
-    (user.role !== 'Admin' && user.role !== 'Senior' && user.role !== 'Moderator')
-  ) {
+  if (!user || (user.role !== 'Admin' && user.role !== 'Senior' && user.role !== 'Moderator')) {
     redirect('/');
   }
 

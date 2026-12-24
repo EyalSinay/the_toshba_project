@@ -95,20 +95,24 @@ export function EditRevisionButton({
     router.push(`${editUrl}${separator}mode=mcr&mcrId=${checkResult?.pendingMcrId}`);
   }
 
-  const staleMessage = checkResult?.reason === 'approved'
-    ? 'הגרסה אושרה והפכה למאמר.'
-    : checkResult?.reason === 'rejected'
-      ? 'הגרסה נדחתה.'
-      : checkResult?.reason === 'obsolete'
-        ? 'הגרסה הפכה למיושנת כיוון שגרסה מתחרה אושרה.'
-        : 'הגרסה אינה ניתנת לעריכה.';
+  const staleMessage =
+    checkResult?.reason === 'approved'
+      ? 'הגרסה אושרה והפכה למאמר.'
+      : checkResult?.reason === 'rejected'
+        ? 'הגרסה נדחתה.'
+        : checkResult?.reason === 'obsolete'
+          ? 'הגרסה הפכה למיושנת כיוון שגרסה מתחרה אושרה.'
+          : 'הגרסה אינה ניתנת לעריכה.';
 
   return (
     <>
       <button
         onClick={handleClick}
         disabled={loading}
-        className={className ?? 'rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50'}
+        className={
+          className ??
+          'rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50'
+        }
       >
         {loading ? '...' : label}
       </button>
@@ -120,11 +124,13 @@ export function EditRevisionButton({
         title="לא ניתן לערוך"
         actions={[
           ...(checkResult?.articleSlug
-            ? [{
-                label: 'עבור למאמר',
-                onClick: () => router.push(`/articles/${checkResult.articleSlug}`),
-                variant: 'primary' as const,
-              }]
+            ? [
+                {
+                  label: 'עבור למאמר',
+                  onClick: () => router.push(`/articles/${checkResult.articleSlug}`),
+                  variant: 'primary' as const,
+                },
+              ]
             : []),
           { label: 'סגור', onClick: () => setShowStaleDialog(false), variant: 'secondary' },
         ]}
@@ -162,12 +168,10 @@ export function EditRevisionButton({
         ]}
       >
         <p>
-          לגרסה זו יש {checkResult?.agreementCount ?? 0} הסכמות. עריכה תאפס את כולן
-          והגרסה תחזור למצב טיוטה.
+          לגרסה זו יש {checkResult?.agreementCount ?? 0} הסכמות. עריכה תאפס את כולן והגרסה תחזור
+          למצב טיוטה.
         </p>
-        <p className="mt-2">
-          לחלופין, ניתן ליצור בקשה לשינוי מינורי שלא תאפס את ההסכמות.
-        </p>
+        <p className="mt-2">לחלופין, ניתן ליצור בקשה לשינוי מינורי שלא תאפס את ההסכמות.</p>
       </ConfirmDialog>
 
       {/* Edit with existing MCR dialog - 4 options (section 4) */}
@@ -194,10 +198,7 @@ export function EditRevisionButton({
           },
         ]}
       >
-        <p>
-          לגרסה זו יש {checkResult?.agreementCount ?? 0} הסכמות ובקשת שינוי מינורי
-          ממתינה.
-        </p>
+        <p>לגרסה זו יש {checkResult?.agreementCount ?? 0} הסכמות ובקשת שינוי מינורי ממתינה.</p>
       </ConfirmDialog>
     </>
   );

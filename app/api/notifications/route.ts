@@ -18,9 +18,8 @@ export async function GET(request: NextRequest) {
     ]);
 
     const hasMore = notifications.length === limit;
-    const nextCursor = hasMore && notifications.length > 0
-      ? notifications[notifications.length - 1].id
-      : null;
+    const nextCursor =
+      hasMore && notifications.length > 0 ? notifications[notifications.length - 1].id : null;
 
     return apiSuccess({ notifications, unreadCount, nextCursor });
   } catch (err) {

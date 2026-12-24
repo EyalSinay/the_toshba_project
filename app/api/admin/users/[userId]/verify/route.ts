@@ -3,10 +3,7 @@ import { apiSuccess, ApiErrors } from '@/lib/api-error';
 import { adminVerifyUser } from '@/application/verification/admin-verify-user';
 import { revokeVerification } from '@/application/verification/revoke-verification';
 
-export async function POST(
-  _request: Request,
-  { params }: { params: Promise<{ userId: string }> },
-) {
+export async function POST(_request: Request, { params }: { params: Promise<{ userId: string }> }) {
   try {
     const user = await requireAuth();
     const { userId } = await params;

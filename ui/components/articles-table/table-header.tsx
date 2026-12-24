@@ -1,11 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type {
-  ArticlesViewConfig,
-  SortCol,
-  TagRef,
-} from '@/domain/articles-list/view-config';
+import type { ArticlesViewConfig, SortCol, TagRef } from '@/domain/articles-list/view-config';
 import { BookFilterPopover } from './book-filter';
 import { TagFilterPopover } from './tag-filter';
 
@@ -70,9 +66,7 @@ export function ArticlesTableHeader({ config, onChange }: Props) {
               title="סנן לפי ספר או לפי מקור ספציפי"
             >
               🔍
-              <FilterBadge
-                count={config.filters.books.length + config.filters.sources.length}
-              />
+              <FilterBadge count={config.filters.books.length + config.filters.sources.length} />
             </button>
           </div>
           <BookFilterPopover

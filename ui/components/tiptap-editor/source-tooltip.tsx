@@ -14,11 +14,7 @@ interface SourceTooltipProps {
 const FADE_MS = 500;
 const HIDE_DELAY_MS = FADE_MS + 50;
 
-function isWordHighlighted(
-  sourceIndex: number,
-  wordIndex: number,
-  range: CitationRange,
-): boolean {
+function isWordHighlighted(sourceIndex: number, wordIndex: number, range: CitationRange): boolean {
   if (sourceIndex < range.startSourceIndex || sourceIndex > range.endSourceIndex) {
     return false;
   }
@@ -104,9 +100,7 @@ export function SourceTooltip({ range, children }: SourceTooltipProps) {
                       const hi = isWordHighlighted(entry.source.sourceIndex, wIdx, range);
                       return (
                         <span key={wIdx}>
-                          <span className={hi ? 'rounded bg-amber-200 px-0.5' : ''}>
-                            {word}
-                          </span>
+                          <span className={hi ? 'rounded bg-amber-200 px-0.5' : ''}>{word}</span>
                           {wIdx < arr.length - 1 && ' '}
                         </span>
                       );

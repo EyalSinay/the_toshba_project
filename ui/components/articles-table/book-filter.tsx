@@ -111,9 +111,7 @@ export function BookFilterPopover({
             <button
               type="button"
               className="text-blue-600 hover:underline"
-              onClick={() =>
-                onChange({ books: filteredBooks, sources: selectedSources })
-              }
+              onClick={() => onChange({ books: filteredBooks, sources: selectedSources })}
             >
               סמן הכל
             </button>

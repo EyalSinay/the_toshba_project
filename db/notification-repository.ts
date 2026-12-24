@@ -69,9 +69,7 @@ export async function markAllAsRead(userId: string): Promise<void> {
   });
 }
 
-export async function findNotificationById(
-  notificationId: string,
-): Promise<DbNotification | null> {
+export async function findNotificationById(notificationId: string): Promise<DbNotification | null> {
   return prisma.notification.findUnique({
     where: { id: notificationId },
     select: NOTIFICATION_SELECT,

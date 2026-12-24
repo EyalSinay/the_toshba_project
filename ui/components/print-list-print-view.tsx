@@ -21,10 +21,7 @@ interface PrintListPrintViewProps {
   includeClusters: boolean;
 }
 
-export function PrintListPrintView({
-  articles,
-  includeClusters,
-}: PrintListPrintViewProps) {
+export function PrintListPrintView({ articles, includeClusters }: PrintListPrintViewProps) {
   return (
     <div className="print-view" dir="rtl">
       <div className="no-print mb-4">
@@ -63,20 +60,14 @@ export function PrintListPrintView({
                     {opinion.user.name} · {opinion.cluster.title}
                   </p>
                   <div className="mt-1 prose prose-sm max-w-none">
-                    <ContentRenderer
-                      content={opinion.content}
-                      isOwner={false}
-                      imageStatuses={{}}
-                    />
+                    <ContentRenderer content={opinion.content} isOwner={false} imageStatuses={{}} />
                   </div>
                 </div>
               ))}
             </div>
           )}
 
-          {index < articles.length - 1 && (
-            <hr className="mt-8 border-gray-200" />
-          )}
+          {index < articles.length - 1 && <hr className="mt-8 border-gray-200" />}
         </div>
       ))}
     </div>

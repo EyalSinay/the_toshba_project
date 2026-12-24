@@ -2,10 +2,7 @@ import { z } from 'zod';
 import { requireAuth } from '@/lib/auth-utils';
 import { apiSuccess, ApiErrors } from '@/lib/api-error';
 import { mergeSages } from '@/application/sage/merge-sages';
-import {
-  EntityMergeNotFoundError,
-  EntityMergeSameIdError,
-} from '@/db/entity-merge';
+import { EntityMergeNotFoundError, EntityMergeSameIdError } from '@/db/entity-merge';
 
 const BodySchema = z.object({
   victimId: z.string().min(1),

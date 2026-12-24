@@ -32,9 +32,7 @@ export default async function VerificationRequestsPage() {
                 </div>
                 <div className="flex flex-col items-end gap-2">
                   <StatusBadge type="requestStatus" value={req.status} />
-                  <span className="text-xs text-gray-400">
-                    {formatHebrewDate(req.createdAt)}
-                  </span>
+                  <span className="text-xs text-gray-400">{formatHebrewDate(req.createdAt)}</span>
                 </div>
               </Link>
             </li>

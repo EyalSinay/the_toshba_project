@@ -31,9 +31,7 @@ export function ReferencesPanel({ editor, onAbstractAdd, onClose }: ReferencesPa
   }, [onClose]);
 
   const { from, to, empty } = editor.state.selection;
-  const selectedText = empty
-    ? undefined
-    : editor.state.doc.textBetween(from, to);
+  const selectedText = empty ? undefined : editor.state.doc.textBetween(from, to);
 
   function handleSelect(article: (typeof results)[number]) {
     insertReference(editor, article, selectedText);
@@ -91,9 +89,7 @@ export function ReferencesPanel({ editor, onAbstractAdd, onClose }: ReferencesPa
       </div>
 
       <div className="max-h-56 overflow-y-auto">
-        {loading && (
-          <p className="px-3 py-2 text-xs text-gray-400">מחפש...</p>
-        )}
+        {loading && <p className="px-3 py-2 text-xs text-gray-400">מחפש...</p>}
         {results.map((article, index) => (
           <div
             key={article.id}
@@ -125,9 +121,7 @@ export function ReferencesPanel({ editor, onAbstractAdd, onClose }: ReferencesPa
         {!loading && query.trim() && results.length === 0 && (
           <p className="px-3 py-2 text-xs text-gray-400">לא נמצאו מאמרים</p>
         )}
-        {!query.trim() && (
-          <p className="px-3 py-2 text-xs text-gray-400">הקלד שם מאמר לחיפוש</p>
-        )}
+        {!query.trim() && <p className="px-3 py-2 text-xs text-gray-400">הקלד שם מאמר לחיפוש</p>}
       </div>
     </div>
   );

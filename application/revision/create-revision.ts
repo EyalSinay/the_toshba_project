@@ -25,9 +25,7 @@ export class ActiveRevisionAlreadyExistsError extends Error {
   }
 }
 
-export async function createRevision(
-  input: CreateRevisionInput,
-): Promise<CreateRevisionResult> {
+export async function createRevision(input: CreateRevisionInput): Promise<CreateRevisionResult> {
   if (!canCreateRevision(input.user.status)) {
     throw new Error('Only verified users can create revisions');
   }
@@ -37,10 +35,7 @@ export async function createRevision(
   let snapshot: SnapshotInput | undefined = undefined;
 
   if (input.articleId) {
-    const existing = await findActiveRevisionByArticleAndUser(
-      input.articleId,
-      input.user.id,
-    );
+    const existing = await findActiveRevisionByArticleAndUser(input.articleId, input.user.id);
     if (existing) {
       throw new ActiveRevisionAlreadyExistsError(existing.id);
     }

@@ -6,9 +6,6 @@ export function isActiveRevisionStatus(status: RevisionStatus): boolean {
   return ACTIVE_STATUSES.has(status);
 }
 
-export function countsTowardActiveLimit(
-  status: RevisionStatus,
-  articleId: string | null,
-): boolean {
+export function countsTowardActiveLimit(status: RevisionStatus, articleId: string | null): boolean {
   return articleId !== null && isActiveRevisionStatus(status);
 }

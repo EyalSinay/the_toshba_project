@@ -15,10 +15,7 @@ const EXT_MAP: Record<string, string> = {
   'image/gif': 'gif',
 };
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id: revisionId } = await params;
     const images = await listImagesByRevision(revisionId);
@@ -28,10 +25,7 @@ export async function GET(
   }
 }
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth();
     const { id: revisionId } = await params;

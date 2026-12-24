@@ -54,8 +54,7 @@ export default async function HistoricalRevisionPage({
       </div>
 
       <p className="mb-4 text-sm text-gray-500">
-        {revision.createdBy.name} ·{' '}
-        {formatHebrewDate(revision.createdAt)}
+        {revision.createdBy.name} · {formatHebrewDate(revision.createdAt)}
       </p>
 
       {(topics.length > 0 || sages.length > 0) && (
@@ -77,11 +76,7 @@ export default async function HistoricalRevisionPage({
         </div>
 
         <aside className="w-44 shrink-0">
-          <ContentSidebar
-            readOnly
-            snapshot={revision.snapshot}
-            content={revision.content}
-          />
+          <ContentSidebar readOnly snapshot={revision.snapshot} content={revision.content} />
         </aside>
       </div>
     </main>

@@ -10,10 +10,7 @@ const createSchema = z.object({
   text: z.string().min(1, 'Text is required'),
 });
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireVerified();
     const { id: revisionId } = await params;

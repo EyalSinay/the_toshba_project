@@ -25,7 +25,7 @@ export function EditorToolbar({ editor, children }: EditorToolbarProps) {
       label: 'מקורות',
       title: 'הוסף מקור (Shift+2)',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onClick: () => (editor as any).emit('openSourcesPanel', {}),
+      onClick: () => (editor as any).emit('openSourcesPanel', {}),
     },
     {
       label: 'נושאים',
@@ -97,7 +97,10 @@ export function EditorToolbar({ editor, children }: EditorToolbarProps) {
   ];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-1 rounded-t-lg border-b border-gray-200 bg-gray-50 px-2 py-1.5" dir="rtl">
+    <div
+      className="flex flex-wrap items-center justify-between gap-1 rounded-t-lg border-b border-gray-200 bg-gray-50 px-2 py-1.5"
+      dir="rtl"
+    >
       <div className="flex flex-wrap items-center gap-1">
         {insertButtons.map((btn) => (
           <button
@@ -120,9 +123,7 @@ export function EditorToolbar({ editor, children }: EditorToolbarProps) {
             title={btn.title}
             onClick={btn.onClick}
             className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-              btn.active
-                ? 'bg-gray-200 text-gray-900'
-                : 'text-gray-700 hover:bg-gray-200'
+              btn.active ? 'bg-gray-200 text-gray-900' : 'text-gray-700 hover:bg-gray-200'
             }`}
           >
             {btn.label}

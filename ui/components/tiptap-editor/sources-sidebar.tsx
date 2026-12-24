@@ -1,10 +1,7 @@
 'use client';
 
 import type { Editor } from '@tiptap/core';
-import {
-  removeRangeCitationByKey,
-  type CitationRange,
-} from '@/ui/extensions/source-citation';
+import { removeRangeCitationByKey, type CitationRange } from '@/ui/extensions/source-citation';
 import type { SourceSnapshotItem } from '@/ui/hooks/use-editor-state';
 import { SourceTooltip } from './source-tooltip';
 
@@ -45,9 +42,7 @@ export function SourcesSidebar({
   onDeleteAbstract,
   readOnly = false,
 }: SourcesSidebarProps) {
-  const dedupedAbstract = abstractSources.filter(
-    (s) => !bodySources.find((b) => b.id === s.id),
-  );
+  const dedupedAbstract = abstractSources.filter((s) => !bodySources.find((b) => b.id === s.id));
 
   if (bodySources.length === 0 && dedupedAbstract.length === 0) return null;
 
@@ -103,9 +98,7 @@ export function SourcesSidebar({
           <p className="mb-1 text-xs font-medium text-gray-500">מקורות נוספים</p>
           <div className="space-y-1">
             {dedupedAbstract.map((source) => {
-              const labelEl = (
-                <span className="text-xs text-amber-800">{source.label}</span>
-              );
+              const labelEl = <span className="text-xs text-amber-800">{source.label}</span>;
               return (
                 <div
                   key={source.id}

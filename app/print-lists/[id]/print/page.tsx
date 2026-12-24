@@ -13,16 +13,9 @@ interface PrintSettings {
   ordering?: 'custom' | 'creation' | 'approval';
 }
 
-export default async function PrintListPrintPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function PrintListPrintPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [currentUser, list] = await Promise.all([
-    getCurrentUser(),
-    findPrintListById(id),
-  ]);
+  const [currentUser, list] = await Promise.all([getCurrentUser(), findPrintListById(id)]);
 
   if (!currentUser) redirect(`/login?callbackUrl=/print-lists/${id}/print`);
   if (!list) notFound();

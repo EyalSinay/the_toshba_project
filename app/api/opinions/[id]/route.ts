@@ -14,23 +14,14 @@ const updateSchema = z
     published: z.boolean().optional(),
   })
   .refine(
-    (v) =>
-      v.content !== undefined ||
-      v.clusterId !== undefined ||
-      v.published !== undefined,
+    (v) => v.content !== undefined || v.clusterId !== undefined || v.published !== undefined,
     { message: 'At least one of content, clusterId, or published is required' },
   );
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const [response, viewer] = await Promise.all([
-      findResponseById(id),
-      getCurrentUser(),
-    ]);
+    const [response, viewer] = await Promise.all([findResponseById(id), getCurrentUser()]);
     if (!response) return ApiErrors.notFound('Response not found');
 
     const allowed = await canViewOpinionResponse(response, viewer?.id ?? null);
@@ -42,10 +33,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth();
     const { id } = await params;
@@ -76,10 +64,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth();
     const { id } = await params;

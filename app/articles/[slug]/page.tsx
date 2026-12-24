@@ -15,16 +15,9 @@ import { OpinionList } from '@/ui/components/opinion-list';
 import { ContentSidebar } from '@/ui/components/tiptap-editor/content-sidebar';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
 
-export default async function ArticlePage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [article, currentUser] = await Promise.all([
-    findArticleBySlug(slug),
-    getCurrentUser(),
-  ]);
+  const [article, currentUser] = await Promise.all([findArticleBySlug(slug), getCurrentUser()]);
 
   if (!article) notFound();
 
@@ -37,9 +30,7 @@ export default async function ArticlePage({
   ]);
 
   const isOwner = !!currentRevision && currentUser?.id === currentRevision.createdByUserId;
-  const imageStatuses = currentRevision
-    ? await getImageStatusMap(currentRevision.id)
-    : {};
+  const imageStatuses = currentRevision ? await getImageStatusMap(currentRevision.id) : {};
 
   const snap = article.snapshot;
   const topics = Array.isArray(snap?.topicsSnapshot)
@@ -62,9 +53,7 @@ export default async function ArticlePage({
           </p>
         )}
         {sages.length > 0 && (
-          <p className="mb-1 text-sm text-gray-600">
-            חכמים: {sages.map((s) => s.text).join(', ')}
-          </p>
+          <p className="mb-1 text-sm text-gray-600">חכמים: {sages.map((s) => s.text).join(', ')}</p>
         )}
         <div className="mt-3 flex gap-3">
           <Link
@@ -136,8 +125,7 @@ export default async function ArticlePage({
                     {rev.title}
                   </Link>
                   <p className="text-xs text-gray-500">
-                    {rev.createdBy.name} ·{' '}
-                    {formatHebrewDate(rev.createdAt)}
+                    {rev.createdBy.name} · {formatHebrewDate(rev.createdAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

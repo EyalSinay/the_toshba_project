@@ -20,7 +20,10 @@ const dirSchema = z.enum(['asc', 'desc']);
 
 function parseList(raw: string | null): string[] | undefined {
   if (!raw) return undefined;
-  const items = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  const items = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   return items.length > 0 ? items : undefined;
 }
 

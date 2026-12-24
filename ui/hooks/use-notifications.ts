@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export interface NotificationItem {
   id: string;
@@ -64,9 +59,7 @@ export function useNotificationsList(initialPage?: ListPage) {
     queryFn: ({ pageParam }) => fetchPage(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    initialData: initialPage
-      ? { pages: [initialPage], pageParams: [undefined] }
-      : undefined,
+    initialData: initialPage ? { pages: [initialPage], pageParams: [undefined] } : undefined,
   });
 }
 

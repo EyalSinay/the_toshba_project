@@ -38,9 +38,7 @@ export function AgreementButton({
         setAgreers((data.agreements ?? []).map((a: { user: AgreementUser }) => a.user));
         if (currentUserId) {
           setHasAgreed(
-            (data.agreements ?? []).some(
-              (a: { userId: string }) => a.userId === currentUserId,
-            ),
+            (data.agreements ?? []).some((a: { userId: string }) => a.userId === currentUserId),
           );
         }
       })
@@ -48,11 +46,7 @@ export function AgreementButton({
       .finally(() => setLoading(false));
   }, [revisionId, currentUserId]);
 
-  const canAgree =
-    currentUserId &&
-    !isOwner &&
-    !hasAgreed &&
-    revisionStatus === 'Pending';
+  const canAgree = currentUserId && !isOwner && !hasAgreed && revisionStatus === 'Pending';
 
   async function handleAgree() {
     setAgreeing(true);
@@ -70,7 +64,9 @@ export function AgreementButton({
           const listRes = await fetch(`/api/revisions/${revisionId}/agreements`);
           if (listRes.ok) {
             const listJson = await listRes.json();
-            setAgreers((listJson.data?.agreements ?? []).map((a: { user: AgreementUser }) => a.user));
+            setAgreers(
+              (listJson.data?.agreements ?? []).map((a: { user: AgreementUser }) => a.user),
+            );
           }
         }
       }
@@ -100,9 +96,7 @@ export function AgreementButton({
           </button>
         )}
 
-        {hasAgreed && (
-          <span className="text-sm text-green-600">הסכמת לגרסה זו ✓</span>
-        )}
+        {hasAgreed && <span className="text-sm text-green-600">הסכמת לגרסה זו ✓</span>}
 
         {isOwner && revisionStatus === 'Pending' && (
           <span className="text-xs text-gray-400">לא ניתן להסכים לגרסה משלך</span>

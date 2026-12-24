@@ -30,8 +30,7 @@ export default async function AdminImagesPage() {
               </Link>
               <div className="p-3">
                 <p className="text-xs text-gray-500">
-                  {img.uploadedBy.name} ·{' '}
-                  {formatHebrewDate(img.createdAt)}
+                  {img.uploadedBy.name} · {formatHebrewDate(img.createdAt)}
                 </p>
                 <p className="text-xs text-gray-400">גרסה: {img.revision.title}</p>
                 <div className="mt-2">

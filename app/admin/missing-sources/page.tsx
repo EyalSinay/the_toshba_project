@@ -33,10 +33,7 @@ export default async function AdminMissingSourcesPage() {
                     <td className="px-4 py-3 text-gray-800">{item.text}</td>
                     <td className="px-4 py-3 text-gray-600">[{item.citationNumber}]</td>
                     <td className="px-4 py-3">
-                      <Link
-                        href={revisionHref}
-                        className="text-blue-600 hover:underline"
-                      >
+                      <Link href={revisionHref} className="text-blue-600 hover:underline">
                         {item.revision.title}
                       </Link>
                     </td>
@@ -48,9 +45,7 @@ export default async function AdminMissingSourcesPage() {
                         {item.createdBy.name}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-gray-600">
-                      {formatHebrewDate(item.createdAt)}
-                    </td>
+                    <td className="px-4 py-3 text-gray-600">{formatHebrewDate(item.createdAt)}</td>
                   </tr>
                 );
               })}

@@ -10,9 +10,7 @@ export default async function AdminMinorChangesPage() {
   // Fetch revision titles for display
   const revisionIds = [...new Set(requests.map((r) => r.revisionId))];
   const revisions = await Promise.all(revisionIds.map((id) => findRevisionById(id)));
-  const revisionMap = new Map(
-    revisions.filter(Boolean).map((r) => [r!.id, r!]),
-  );
+  const revisionMap = new Map(revisions.filter(Boolean).map((r) => [r!.id, r!]));
 
   return (
     <div>
@@ -31,18 +29,12 @@ export default async function AdminMinorChangesPage() {
               >
                 <div className="mb-2 flex items-start justify-between">
                   <div>
-                    <p className="font-medium text-gray-800">
-                      {revision?.title ?? 'גרסה'}
-                    </p>
+                    <p className="font-medium text-gray-800">{revision?.title ?? 'גרסה'}</p>
                     <p className="text-xs text-gray-500">
-                      {req.requestedBy.name} ·{' '}
-                      {formatHebrewDate(req.createdAt)}
+                      {req.requestedBy.name} · {formatHebrewDate(req.createdAt)}
                     </p>
                   </div>
-                  <MinorChangeActions
-                    revisionId={req.revisionId}
-                    requestId={req.id}
-                  />
+                  <MinorChangeActions revisionId={req.revisionId} requestId={req.id} />
                 </div>
                 <p className="text-sm text-gray-600">{req.message}</p>
                 <div className="mt-2 flex gap-3 text-xs">

@@ -10,11 +10,7 @@ interface Props {
   existingActiveRevisionId: string | null;
 }
 
-export function ProposeRevisionButton({
-  articleId,
-  slug,
-  existingActiveRevisionId,
-}: Props) {
+export function ProposeRevisionButton({ articleId, slug, existingActiveRevisionId }: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

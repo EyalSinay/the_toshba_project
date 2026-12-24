@@ -2,10 +2,7 @@ import { requireRole } from '@/lib/auth-utils';
 import { apiSuccess, ApiErrors } from '@/lib/api-error';
 import { approveImage } from '@/application/image/approve-image';
 
-export async function POST(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireRole('Admin', 'Senior', 'Moderator');
     const { id } = await params;

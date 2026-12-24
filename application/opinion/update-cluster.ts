@@ -20,14 +20,16 @@ export interface UpdateClusterInput {
   accessUserIds?: string[];
 }
 
-export async function updateOpinionCluster(
-  input: UpdateClusterInput,
-): Promise<DbOpinionCluster> {
+export async function updateOpinionCluster(input: UpdateClusterInput): Promise<DbOpinionCluster> {
   const cluster = await findClusterById(input.clusterId);
   if (!cluster) throw new Error('Cluster not found');
 
   const guard = canEditCluster(
-    { id: cluster.id, ownerUserId: cluster.ownerUserId, visibility: cluster.visibility as ClusterVisibility },
+    {
+      id: cluster.id,
+      ownerUserId: cluster.ownerUserId,
+      visibility: cluster.visibility as ClusterVisibility,
+    },
     input.user.id,
   );
   if (!guard.success) throw new Error(guard.error);

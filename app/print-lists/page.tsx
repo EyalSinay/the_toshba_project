@@ -12,11 +12,14 @@ export default async function PrintListsPage() {
 
   async function handleCreate() {
     'use server';
-    const res = await fetch(`${process.env.NEXTAUTH_URL ?? 'http://localhost:3000'}/api/print-lists`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ settings: {} }),
-    });
+    const res = await fetch(
+      `${process.env.NEXTAUTH_URL ?? 'http://localhost:3000'}/api/print-lists`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings: {} }),
+      },
+    );
     if (res.ok) {
       const json = await res.json();
       redirect(`/print-lists/${json.data.id}`);
@@ -52,8 +55,7 @@ export default async function PrintListsPage() {
                     רשימת הדפסה
                   </Link>
                   <p className="text-xs text-gray-500">
-                    {articleCount} מאמרים ·{' '}
-                    {formatHebrewDate(list.createdAt)}
+                    {articleCount} מאמרים · {formatHebrewDate(list.createdAt)}
                   </p>
                 </div>
                 <div className="flex gap-2">

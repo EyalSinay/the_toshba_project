@@ -39,9 +39,7 @@ export function PrintListForm({ printListId, initialSettings }: PrintListFormPro
 
   function toggleArticle(id: string) {
     const current = settings.articleIds ?? [];
-    const next = selectedIds.has(id)
-      ? current.filter((aid) => aid !== id)
-      : [...current, id];
+    const next = selectedIds.has(id) ? current.filter((aid) => aid !== id) : [...current, id];
     setSettings({ ...settings, articleIds: next });
   }
 
@@ -72,9 +70,7 @@ export function PrintListForm({ printListId, initialSettings }: PrintListFormPro
           <input
             type="checkbox"
             checked={settings.includeExplanations ?? false}
-            onChange={(e) =>
-              setSettings({ ...settings, includeExplanations: e.target.checked })
-            }
+            onChange={(e) => setSettings({ ...settings, includeExplanations: e.target.checked })}
           />
           כלול פסקאות הסבר
         </label>
@@ -82,9 +78,7 @@ export function PrintListForm({ printListId, initialSettings }: PrintListFormPro
           <input
             type="checkbox"
             checked={settings.includeClusters ?? false}
-            onChange={(e) =>
-              setSettings({ ...settings, includeClusters: e.target.checked })
-            }
+            onChange={(e) => setSettings({ ...settings, includeClusters: e.target.checked })}
           />
           כלול תגובות דעה
         </label>
@@ -133,9 +127,7 @@ export function PrintListForm({ printListId, initialSettings }: PrintListFormPro
           ))}
         </div>
         {(settings.articleIds?.length ?? 0) > 0 && (
-          <p className="mt-2 text-xs text-gray-500">
-            {settings.articleIds?.length} מאמרים נבחרו
-          </p>
+          <p className="mt-2 text-xs text-gray-500">{settings.articleIds?.length} מאמרים נבחרו</p>
         )}
       </div>
 

@@ -1,13 +1,7 @@
 import { apiSuccess, ApiErrors } from '@/lib/api-error';
-import {
-  listAgreementsByRevision,
-  countAgreementsByRevision,
-} from '@/db/agreement-repository';
+import { listAgreementsByRevision, countAgreementsByRevision } from '@/db/agreement-repository';
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id: revisionId } = await params;
 

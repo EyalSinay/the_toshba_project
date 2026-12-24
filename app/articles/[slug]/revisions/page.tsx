@@ -39,8 +39,7 @@ export default async function ArticleRevisionsPage({
                 <div>
                   <p className="font-medium">{rev.title}</p>
                   <p className="text-xs text-gray-500">
-                    {rev.createdBy.name} ·{' '}
-                    {formatHebrewDate(rev.createdAt)}
+                    {rev.createdBy.name} · {formatHebrewDate(rev.createdAt)}
                   </p>
                 </div>
                 <StatusBadge type="requestStatus" value={rev.status} />

@@ -17,9 +17,7 @@ export async function findSageById(id: string): Promise<DbSage | null> {
 
 export async function listSages(opts: { search?: string } = {}): Promise<DbSage[]> {
   return prisma.sage.findMany({
-    where: opts.search
-      ? { text: { contains: opts.search, mode: 'insensitive' } }
-      : undefined,
+    where: opts.search ? { text: { contains: opts.search, mode: 'insensitive' } } : undefined,
     select: SAGE_SELECT,
     orderBy: { text: 'asc' },
     take: 50,

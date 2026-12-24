@@ -46,9 +46,7 @@ export function TopicsSidebar({
           >
             <span className="text-xs text-blue-800">{topic.text}</span>
             <div className="flex items-center gap-1">
-              {topic.abstract && (
-                <span className="text-xs text-gray-400">[רקע]</span>
-              )}
+              {topic.abstract && <span className="text-xs text-gray-400">[רקע]</span>}
               {!readOnly && (
                 <button
                   type="button"

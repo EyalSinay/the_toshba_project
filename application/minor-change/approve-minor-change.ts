@@ -40,11 +40,7 @@ export async function approveMinorChange(input: ApproveMinorChangeInput): Promis
   if (!transition.success) throw new Error(transition.error);
 
   await prisma.$transaction(async () => {
-    await updateMinorChangeRequestStatus(
-      input.requestId,
-      'Approved',
-      input.actingUser.id,
-    );
+    await updateMinorChangeRequestStatus(input.requestId, 'Approved', input.actingUser.id);
 
     // Copy MCR content into the revision if content fields are present
     if (request.title || request.content || request.snapshotData) {
@@ -52,8 +48,8 @@ export async function approveMinorChange(input: ApproveMinorChangeInput): Promis
       if (revision) {
         const snapshotFields = (request.snapshotData ?? {}) as SnapshotFields;
         await updateRevisionContent(request.revisionId, {
-          title: (request.title ?? revision.title),
-          content: (request.content ?? revision.content),
+          title: request.title ?? revision.title,
+          content: request.content ?? revision.content,
           snapshot: {
             sourcesSnapshot: snapshotFields.sourcesSnapshot,
             topicsSnapshot: snapshotFields.topicsSnapshot,

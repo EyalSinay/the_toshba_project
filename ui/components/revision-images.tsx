@@ -60,16 +60,9 @@ export function RevisionImages({ revisionId, currentUserId }: RevisionImagesProp
       <h3 className="text-sm font-semibold text-gray-700">תמונות</h3>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {images.map((img) => (
-          <div
-            key={img.id}
-            className="rounded-md border border-gray-200 bg-white overflow-hidden"
-          >
+          <div key={img.id} className="rounded-md border border-gray-200 bg-white overflow-hidden">
             <div className="aspect-video bg-gray-100 flex items-center justify-center">
-              <img
-                src={img.url}
-                alt=""
-                className="max-h-full max-w-full object-contain"
-              />
+              <img src={img.url} alt="" className="max-h-full max-w-full object-contain" />
             </div>
             <div className="p-2">
               <span
@@ -77,15 +70,14 @@ export function RevisionImages({ revisionId, currentUserId }: RevisionImagesProp
               >
                 {STATUS_LABELS[img.status] ?? img.status}
               </span>
-              {img.status === 'PendingApproval' &&
-                img.uploadedBy.id === currentUserId && (
-                  <button
-                    onClick={() => handleDelete(img.id)}
-                    className="mr-2 text-xs text-red-500 hover:text-red-700"
-                  >
-                    מחק
-                  </button>
-                )}
+              {img.status === 'PendingApproval' && img.uploadedBy.id === currentUserId && (
+                <button
+                  onClick={() => handleDelete(img.id)}
+                  className="mr-2 text-xs text-red-500 hover:text-red-700"
+                >
+                  מחק
+                </button>
+              )}
             </div>
           </div>
         ))}

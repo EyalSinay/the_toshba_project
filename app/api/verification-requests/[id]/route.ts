@@ -4,10 +4,7 @@ import { apiSuccess, ApiErrors } from '@/lib/api-error';
 import { findVerificationRequestById } from '@/db/verification-repository';
 import { cancelVerification } from '@/application/verification/cancel-verification';
 
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requireAuth();
     const { id } = await params;

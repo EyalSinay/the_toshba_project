@@ -55,7 +55,10 @@ describe('slug generation', () => {
     });
 
     it('handles large suffix numbers', () => {
-      const existing = new Set(['hello', ...Array.from({ length: 98 }, (_, i) => `hello-${i + 2}`)]);
+      const existing = new Set([
+        'hello',
+        ...Array.from({ length: 98 }, (_, i) => `hello-${i + 2}`),
+      ]);
       expect(resolveSlugConflict('hello', existing)).toBe('hello-100');
     });
   });

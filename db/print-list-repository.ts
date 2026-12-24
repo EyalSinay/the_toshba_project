@@ -41,10 +41,7 @@ export async function listPrintListsByUser(userId: string): Promise<DbPrintList[
   });
 }
 
-export async function updatePrintListSettings(
-  id: string,
-  settings: unknown,
-): Promise<DbPrintList> {
+export async function updatePrintListSettings(id: string, settings: unknown): Promise<DbPrintList> {
   return prisma.printList.update({
     where: { id },
     data: { settings: settings as object },

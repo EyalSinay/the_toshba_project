@@ -20,16 +20,10 @@ const updateSchema = z.object({
     .optional(),
 });
 
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const [revision, currentUser] = await Promise.all([
-      findRevisionById(id),
-      getCurrentUser(),
-    ]);
+    const [revision, currentUser] = await Promise.all([findRevisionById(id), getCurrentUser()]);
     if (!revision) return ApiErrors.notFound('Revision not found');
     // Draft revisions are private to their owner
     if (revision.status === 'Draft' && currentUser?.id !== revision.createdByUserId) {
@@ -41,10 +35,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth();
     const { id } = await params;
@@ -69,10 +60,7 @@ export async function PATCH(
     const msg = err instanceof Error ? err.message : '';
     if (msg === 'UNAUTHORIZED') return ApiErrors.unauthorized();
     if (msg === 'Revision not found') return ApiErrors.notFound(msg);
-    if (
-      msg === 'Only the revision creator can edit it' ||
-      msg.startsWith('Cannot edit')
-    ) {
+    if (msg === 'Only the revision creator can edit it' || msg.startsWith('Cannot edit')) {
       return ApiErrors.forbidden(msg);
     }
     return ApiErrors.internal();

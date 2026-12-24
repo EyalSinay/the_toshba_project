@@ -30,11 +30,7 @@ const VISIBILITY_LABELS: Record<string, string> = {
   Public: 'ציבורי',
 };
 
-export function OpinionClusterControls({
-  responseId,
-  initialClusterId,
-  onClusterChanged,
-}: Props) {
+export function OpinionClusterControls({ responseId, initialClusterId, onClusterChanged }: Props) {
   const [clusters, setClusters] = useState<Cluster[]>([]);
   const [currentClusterId, setCurrentClusterId] = useState(initialClusterId);
   const [loading, setLoading] = useState(true);
@@ -359,8 +355,9 @@ export function OpinionClusterControls({
           {mode === 'delete' && currentCluster && (
             <div className="space-y-2 rounded-md border border-red-200 bg-white p-3">
               <p className="text-xs text-gray-700">
-                מחיקת מקבץ <strong>{currentCluster.title}</strong> ({currentCluster._count.responses} תגובות דעה).
-                יש לבחור מקבץ יעד שאליו יועברו כל תגובות הדעה:
+                מחיקת מקבץ <strong>{currentCluster.title}</strong> (
+                {currentCluster._count.responses} תגובות דעה). יש לבחור מקבץ יעד שאליו יועברו כל
+                תגובות הדעה:
               </p>
               <select
                 className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-sm"

@@ -12,7 +12,13 @@ interface McrEditorActionsProps {
   viewUrl: string;
 }
 
-export function McrEditorActions({ revisionId, mcrId, initialMessage, buildPayload, viewUrl }: McrEditorActionsProps) {
+export function McrEditorActions({
+  revisionId,
+  mcrId,
+  initialMessage,
+  buildPayload,
+  viewUrl,
+}: McrEditorActionsProps) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -25,10 +31,9 @@ export function McrEditorActions({ revisionId, mcrId, initialMessage, buildPaylo
     if (!mcrId) return;
     setDeleting(true);
     try {
-      const res = await fetch(
-        `/api/revisions/${revisionId}/minor-change/${mcrId}`,
-        { method: 'DELETE' },
-      );
+      const res = await fetch(`/api/revisions/${revisionId}/minor-change/${mcrId}`, {
+        method: 'DELETE',
+      });
       if (!res.ok) {
         const json = await res.json();
         setError(json.error?.message ?? 'שגיאה במחיקת הבקשה');
@@ -55,14 +60,11 @@ export function McrEditorActions({ revisionId, mcrId, initialMessage, buildPaylo
 
       if (mcrId) {
         // Updating existing MCR
-        const res = await fetch(
-          `/api/revisions/${revisionId}/minor-change/${mcrId}`,
-          {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          },
-        );
+        const res = await fetch(`/api/revisions/${revisionId}/minor-change/${mcrId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
         if (!res.ok) {
           const json = await res.json();
           if (json.error?.code === 'CONFLICT') {
@@ -183,10 +185,7 @@ export function McrEditorActions({ revisionId, mcrId, initialMessage, buildPaylo
           },
         ]}
       >
-        <p>
-          בזמן שערכת את הבקשה, הבקשה כבר התקבלה או נדחתה. האם תרצה לשמור בקשה זו
-          כבקשה חדשה?
-        </p>
+        <p>בזמן שערכת את הבקשה, הבקשה כבר התקבלה או נדחתה. האם תרצה לשמור בקשה זו כבקשה חדשה?</p>
       </ConfirmDialog>
     </>
   );

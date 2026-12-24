@@ -17,9 +17,10 @@ interface MaybeSourceEntry {
  *
  * Returns both fields null when the snapshot has no usable range entries.
  */
-export function extractMinBookAndSourceIndex(
-  sourcesSnapshot: unknown,
-): { minBookIndex: number | null; minStartSourceIndex: number | null } {
+export function extractMinBookAndSourceIndex(sourcesSnapshot: unknown): {
+  minBookIndex: number | null;
+  minStartSourceIndex: number | null;
+} {
   if (!Array.isArray(sourcesSnapshot)) {
     return { minBookIndex: null, minStartSourceIndex: null };
   }

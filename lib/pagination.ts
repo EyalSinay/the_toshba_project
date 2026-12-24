@@ -18,6 +18,8 @@ export function toPaginated<T extends { id: string }>(
 export function parsePaginationParams(url: URL): { cursor?: string; limit: number } {
   const cursor = url.searchParams.get('cursor') ?? undefined;
   const rawLimit = url.searchParams.get('limit');
-  const limit = rawLimit ? Math.min(parseInt(rawLimit, 10) || DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE) : DEFAULT_PAGE_SIZE;
+  const limit = rawLimit
+    ? Math.min(parseInt(rawLimit, 10) || DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)
+    : DEFAULT_PAGE_SIZE;
   return { cursor, limit };
 }

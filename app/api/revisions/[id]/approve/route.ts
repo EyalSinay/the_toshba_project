@@ -2,10 +2,7 @@ import { requireRole } from '@/lib/auth-utils';
 import { apiSuccess, ApiErrors } from '@/lib/api-error';
 import { approveRevision } from '@/application/revision/approve-revision';
 
-export async function POST(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireRole('Admin', 'Senior');
     const { id: revisionId } = await params;

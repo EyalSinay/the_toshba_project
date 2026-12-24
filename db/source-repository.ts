@@ -58,8 +58,6 @@ export async function findSourcesByIds(ids: string[]): Promise<DbSource[]> {
   });
 }
 
-export async function createManySources(
-  data: CreateSourceInput[],
-): Promise<{ count: number }> {
+export async function createManySources(data: CreateSourceInput[]): Promise<{ count: number }> {
   return prisma.source.createMany({ data, skipDuplicates: true });
 }

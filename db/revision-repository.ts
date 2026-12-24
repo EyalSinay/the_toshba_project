@@ -72,9 +72,7 @@ export async function createRevisionWithSnapshot(data: {
         ...(snap?.referencesSnapshot !== undefined
           ? { referencesSnapshot: snap.referencesSnapshot as object }
           : {}),
-        ...(snap?.contentLength !== undefined
-          ? { contentLength: snap.contentLength }
-          : {}),
+        ...(snap?.contentLength !== undefined ? { contentLength: snap.contentLength } : {}),
       },
     });
     const revision = await tx.articleRevision.create({
@@ -119,9 +117,8 @@ export async function listRevisionsByUser(
   if (opts.includePending) statuses.push('Pending');
   if (opts.includeObsolete) statuses.push('Obsolete');
 
-  const statusFilter = statuses.length === 1
-    ? { status: statuses[0] }
-    : { status: { in: statuses } };
+  const statusFilter =
+    statuses.length === 1 ? { status: statuses[0] } : { status: { in: statuses } };
 
   return prisma.articleRevision.findMany({
     where: { createdByUserId: userId, ...statusFilter },
@@ -130,10 +127,12 @@ export async function listRevisionsByUser(
   });
 }
 
-export async function listPendingRevisions(opts: {
-  cursor?: string;
-  limit?: number;
-} = {}): Promise<DbRevision[]> {
+export async function listPendingRevisions(
+  opts: {
+    cursor?: string;
+    limit?: number;
+  } = {},
+): Promise<DbRevision[]> {
   const limit = opts.limit ?? 50;
   return prisma.articleRevision.findMany({
     where: { status: 'Pending' },
@@ -191,7 +190,10 @@ export async function updateRevisionContent(
   });
 }
 
-export async function updateRevisionStatus(id: string, status: RevisionStatus): Promise<DbRevision> {
+export async function updateRevisionStatus(
+  id: string,
+  status: RevisionStatus,
+): Promise<DbRevision> {
   return prisma.articleRevision.update({
     where: { id },
     data: { status },
@@ -199,10 +201,7 @@ export async function updateRevisionStatus(id: string, status: RevisionStatus): 
   });
 }
 
-export async function linkRevisionToArticle(
-  id: string,
-  articleId: string,
-): Promise<DbRevision> {
+export async function linkRevisionToArticle(id: string, articleId: string): Promise<DbRevision> {
   return prisma.articleRevision.update({
     where: { id },
     data: { articleId },

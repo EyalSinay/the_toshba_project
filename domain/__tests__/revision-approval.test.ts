@@ -28,9 +28,9 @@ describe('revision approval', () => {
     });
 
     it('allows senior to approve pending revision', () => {
-      expect(
-        canApproveRevision(makeUser({ role: 'Senior' }), makeRevision()),
-      ).toEqual({ success: true });
+      expect(canApproveRevision(makeUser({ role: 'Senior' }), makeRevision())).toEqual({
+        success: true,
+      });
     });
 
     it('rejects moderator approval', () => {

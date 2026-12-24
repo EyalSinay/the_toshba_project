@@ -91,10 +91,7 @@ function buildEntryFromRange(
   };
 }
 
-function deriveBodySourcesFromDoc(
-  editor: Editor,
-  sources: DbSourceItem[],
-): BodySourceItem[] {
+function deriveBodySourcesFromDoc(editor: Editor, sources: DbSourceItem[]): BodySourceItem[] {
   const { citations, numbers } = getCitationNumbers(editor.state.doc);
   const seen = new Map<string, BodySourceItem>();
   citations.forEach((c, i) => {
@@ -190,13 +187,11 @@ export function useEditorState(
   initialAbstractReferences: ReferenceTag[] = [],
 ) {
   const [abstractTopics, setAbstractTopics] = useState<SnapshotTag[]>(initialAbstractTopics);
-  const [abstractSources, setAbstractSources] = useState<SourceSnapshotItem[]>(
-    initialAbstractSources,
-  );
+  const [abstractSources, setAbstractSources] =
+    useState<SourceSnapshotItem[]>(initialAbstractSources);
   const [abstractSages, setAbstractSages] = useState<SnapshotTag[]>(initialAbstractSages);
-  const [abstractReferences, setAbstractReferences] = useState<ReferenceTag[]>(
-    initialAbstractReferences,
-  );
+  const [abstractReferences, setAbstractReferences] =
+    useState<ReferenceTag[]>(initialAbstractReferences);
   const [snapshot, setSnapshot] = useState<EditorSnapshot>({
     topicsSnapshot: [],
     sagesSnapshot: [],

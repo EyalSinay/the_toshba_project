@@ -22,7 +22,14 @@ interface Props {
  * 50 matches per query, so we always search server-side instead of preloading.
  * Selected chips persist regardless of the current search term.
  */
-export function TagFilterPopover({ apiUrl, selected, open, onClose, onChange, placeholder }: Props) {
+export function TagFilterPopover({
+  apiUrl,
+  selected,
+  open,
+  onClose,
+  onChange,
+  placeholder,
+}: Props) {
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<TagItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -103,11 +110,7 @@ export function TagFilterPopover({ apiUrl, selected, open, onClose, onChange, pl
               {display.map(({ item, isSelected }) => (
                 <li key={item.id}>
                   <label className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 hover:bg-gray-50">
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => toggle(item)}
-                    />
+                    <input type="checkbox" checked={isSelected} onChange={() => toggle(item)} />
                     <span>{item.text}</span>
                   </label>
                 </li>

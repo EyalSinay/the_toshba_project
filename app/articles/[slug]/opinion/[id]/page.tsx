@@ -9,10 +9,7 @@ import { ContentSidebar } from '@/ui/components/tiptap-editor/content-sidebar';
 import { OpinionViewActions } from '@/ui/components/opinion-view-actions';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
 import { findSourcesByIds } from '@/db/source-repository';
-import {
-  buildSnapshotFromContent,
-  collectCitedSourceIds,
-} from '@/lib/derive-abstract-entries';
+import { buildSnapshotFromContent, collectCitedSourceIds } from '@/lib/derive-abstract-entries';
 
 export default async function OpinionViewPage({
   params,
@@ -20,10 +17,7 @@ export default async function OpinionViewPage({
   params: Promise<{ slug: string; id: string }>;
 }) {
   const { slug, id } = await params;
-  const [response, currentUser] = await Promise.all([
-    findResponseById(id),
-    getCurrentUser(),
-  ]);
+  const [response, currentUser] = await Promise.all([findResponseById(id), getCurrentUser()]);
 
   if (!response) notFound();
 
@@ -36,8 +30,7 @@ export default async function OpinionViewPage({
     findSourcesByIds(citedSourceIds),
   ]);
   const isStale =
-    !!article?.currentRevisionId &&
-    response.savedAtRevisionId !== article.currentRevisionId;
+    !!article?.currentRevisionId && response.savedAtRevisionId !== article.currentRevisionId;
 
   const isOwner = currentUser?.id === response.userId;
 
@@ -59,15 +52,11 @@ export default async function OpinionViewPage({
         <div>
           <h1 className="text-xl font-bold">תגובת דעה</h1>
           <p className="text-sm text-gray-500">
-            {response.user.name} · {response.cluster.title} ·{' '}
-            {formatHebrewDate(response.createdAt)}
+            {response.user.name} · {response.cluster.title} · {formatHebrewDate(response.createdAt)}
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Link
-            href={`/articles/${slug}`}
-            className="text-sm text-blue-600 hover:underline"
-          >
+          <Link href={`/articles/${slug}`} className="text-sm text-blue-600 hover:underline">
             חזרה למאמר
           </Link>
           {isOwner && (
@@ -75,9 +64,7 @@ export default async function OpinionViewPage({
               responseId={id}
               editHref={`/articles/${slug}/opinion/${id}/edit`}
               initialPublished={response.published}
-              clusterVisibility={
-                response.cluster.visibility as 'Private' | 'Shared' | 'Public'
-              }
+              clusterVisibility={response.cluster.visibility as 'Private' | 'Shared' | 'Public'}
             />
           )}
         </div>
@@ -87,17 +74,13 @@ export default async function OpinionViewPage({
         <div className="min-w-0 flex-1">
           {isOwner && !response.published && (
             <div className="mb-3 rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
-              טיוטה — תגובת הדעה עדיין לא פורסמה ורק את/ה רואה אותה. כדי שהקהילה תראה
-              אותה, לחץ/י על &quot;פרסם&quot;.
+              טיוטה — תגובת הדעה עדיין לא פורסמה ורק את/ה רואה אותה. כדי שהקהילה תראה אותה, לחץ/י על
+              &quot;פרסם&quot;.
             </div>
           )}
 
           <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-            <ContentRenderer
-              content={response.content}
-              isOwner={isOwner}
-              imageStatuses={{}}
-            />
+            <ContentRenderer content={response.content} isOwner={isOwner} imageStatuses={{}} />
           </div>
 
           {isStale && (
@@ -114,11 +97,7 @@ export default async function OpinionViewPage({
         </div>
 
         <aside className="w-44 shrink-0">
-          <ContentSidebar
-            readOnly
-            snapshot={opinionSnapshot}
-            content={response.content}
-          />
+          <ContentSidebar readOnly snapshot={opinionSnapshot} content={response.content} />
         </aside>
       </div>
     </main>

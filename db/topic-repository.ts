@@ -17,9 +17,7 @@ export async function findTopicById(id: string): Promise<DbTopic | null> {
 
 export async function listTopics(opts: { search?: string } = {}): Promise<DbTopic[]> {
   return prisma.topic.findMany({
-    where: opts.search
-      ? { text: { contains: opts.search, mode: 'insensitive' } }
-      : undefined,
+    where: opts.search ? { text: { contains: opts.search, mode: 'insensitive' } } : undefined,
     select: TOPIC_SELECT,
     orderBy: { text: 'asc' },
     take: 50,

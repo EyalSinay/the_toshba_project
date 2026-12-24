@@ -128,11 +128,7 @@ function rewriteContentMarks(
   if (!node || typeof node !== 'object') return { changed: false, value: node };
   const n = node as ContentNode;
 
-  if (
-    n.type === cfg.markType &&
-    n.attrs &&
-    n.attrs[cfg.idAttr] === victimId
-  ) {
+  if (n.type === cfg.markType && n.attrs && n.attrs[cfg.idAttr] === victimId) {
     return {
       changed: true,
       value: {

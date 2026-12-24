@@ -17,7 +17,12 @@ export async function deleteOpinionResponse(input: DeleteResponseInput): Promise
   if (!visible) throw new Error('Response not found');
 
   const guard = canDeleteResponse(
-    { id: response.id, clusterId: response.clusterId, articleId: response.articleId, userId: response.userId },
+    {
+      id: response.id,
+      clusterId: response.clusterId,
+      articleId: response.articleId,
+      userId: response.userId,
+    },
     input.user.id,
   );
   if (!guard.success) throw new Error(guard.error);

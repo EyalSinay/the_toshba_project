@@ -25,9 +25,11 @@ function buildParams(config: ReturnType<typeof useArticlesViewConfig>['config'])
   p.sort = config.sort.col;
   p.dir = config.sort.dir;
   if (config.filters.books.length > 0) p.books = config.filters.books.join(',');
-  if (config.filters.topics.length > 0) p.topicIds = config.filters.topics.map((t) => t.id).join(',');
+  if (config.filters.topics.length > 0)
+    p.topicIds = config.filters.topics.map((t) => t.id).join(',');
   if (config.filters.sages.length > 0) p.sageIds = config.filters.sages.map((s) => s.id).join(',');
-  if (config.filters.sources.length > 0) p.sourceIds = config.filters.sources.map((s) => s.id).join(',');
+  if (config.filters.sources.length > 0)
+    p.sourceIds = config.filters.sources.map((s) => s.id).join(',');
   return p;
 }
 

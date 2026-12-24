@@ -1,9 +1,6 @@
 import type { DomainUser } from '@/domain/types';
 import { canMergeTopicsAndSages } from '@/domain/permissions/rules';
-import {
-  mergeSagesTransaction,
-  type MergeEntityResult,
-} from '@/db/entity-merge';
+import { mergeSagesTransaction, type MergeEntityResult } from '@/db/entity-merge';
 
 export interface MergeSagesInput {
   actingUser: DomainUser;

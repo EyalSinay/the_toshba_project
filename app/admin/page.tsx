@@ -4,13 +4,12 @@ import { getCurrentUser } from '@/lib/auth-utils';
 import { ResetCacheButton } from '@/ui/components/admin/reset-cache-button';
 
 async function getDashboardCounts() {
-  const [pendingRevisions, pendingMinorChanges, pendingImages, totalUsers] =
-    await Promise.all([
-      prisma.articleRevision.count({ where: { status: 'Pending' } }),
-      prisma.minorChangeRequest.count({ where: { status: 'Pending' } }),
-      prisma.image.count({ where: { status: 'PendingApproval' } }),
-      prisma.user.count(),
-    ]);
+  const [pendingRevisions, pendingMinorChanges, pendingImages, totalUsers] = await Promise.all([
+    prisma.articleRevision.count({ where: { status: 'Pending' } }),
+    prisma.minorChangeRequest.count({ where: { status: 'Pending' } }),
+    prisma.image.count({ where: { status: 'PendingApproval' } }),
+    prisma.user.count(),
+  ]);
   return { pendingRevisions, pendingMinorChanges, pendingImages, totalUsers };
 }
 

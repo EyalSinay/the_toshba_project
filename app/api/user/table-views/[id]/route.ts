@@ -33,10 +33,7 @@ function mapError(err: unknown) {
   return ApiErrors.internal();
 }
 
-export async function PATCH(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth();
     const { id } = await context.params;
@@ -54,10 +51,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
-  _request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function DELETE(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth();
     const { id } = await context.params;

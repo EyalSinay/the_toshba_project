@@ -10,9 +10,7 @@ export interface CreateClusterInput {
   visibility?: string;
 }
 
-export async function createOpinionCluster(
-  input: CreateClusterInput,
-): Promise<DbOpinionCluster> {
+export async function createOpinionCluster(input: CreateClusterInput): Promise<DbOpinionCluster> {
   if (!canWriteResponse(input.user.status)) {
     throw new Error('Only verified users can create clusters');
   }

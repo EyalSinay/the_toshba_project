@@ -40,16 +40,14 @@ export default async function ProposedRevisionPage({
   const currentRevision = article.currentRevisionId
     ? await findRevisionById(article.currentRevisionId)
     : null;
-  const pendingMcr = isOwner && revision.status === 'Pending'
-    ? await findPendingRequestByRevision(revisionId)
-    : null;
+  const pendingMcr =
+    isOwner && revision.status === 'Pending'
+      ? await findPendingRequestByRevision(revisionId)
+      : null;
 
   const proposedImageStatuses = await getImageStatusMap(revision.id);
-  const currentImageStatuses = currentRevision
-    ? await getImageStatusMap(currentRevision.id)
-    : {};
-  const isOwnerOfCurrent =
-    !!currentRevision && currentUser?.id === currentRevision.createdByUserId;
+  const currentImageStatuses = currentRevision ? await getImageStatusMap(currentRevision.id) : {};
+  const isOwnerOfCurrent = !!currentRevision && currentUser?.id === currentRevision.createdByUserId;
 
   const proposedTopics = Array.isArray(revision.snapshot.topicsSnapshot)
     ? (revision.snapshot.topicsSnapshot as Array<{ text: string }>)
@@ -63,10 +61,7 @@ export default async function ProposedRevisionPage({
   return (
     <main className="px-4 py-8" dir="rtl">
       <div className="mb-4">
-        <Link
-          href={`/articles/${slug}`}
-          className="text-sm text-blue-600 hover:underline"
-        >
+        <Link href={`/articles/${slug}`} className="text-sm text-blue-600 hover:underline">
           חזרה למאמר
         </Link>
       </div>
@@ -75,8 +70,7 @@ export default async function ProposedRevisionPage({
         <div>
           <h1 className="text-xl font-bold">{revision.title}</h1>
           <p className="text-sm text-gray-500">
-            הוצע על ידי {revision.createdBy.name} ·{' '}
-            {formatHebrewDate(revision.createdAt)}
+            הוצע על ידי {revision.createdBy.name} · {formatHebrewDate(revision.createdAt)}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -170,10 +164,7 @@ export default async function ProposedRevisionPage({
                   revisionStatus={revision.status}
                 />
                 {revision.status === 'Pending' && (
-                  <MinorChangeReview
-                    revisionId={revisionId}
-                    userRole={currentUser.role}
-                  />
+                  <MinorChangeReview revisionId={revisionId} userRole={currentUser.role} />
                 )}
               </>
             )}
@@ -187,11 +178,7 @@ export default async function ProposedRevisionPage({
         </div>
 
         <aside className="w-44 shrink-0">
-          <ContentSidebar
-            readOnly
-            snapshot={revision.snapshot}
-            content={revision.content}
-          />
+          <ContentSidebar readOnly snapshot={revision.snapshot} content={revision.content} />
         </aside>
       </div>
     </main>

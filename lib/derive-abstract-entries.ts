@@ -50,19 +50,13 @@ export interface SourceSnapshotEntry {
   endWordIndex: number;
 }
 
-export function deriveAbstractTopics(
-  topicsSnapshot: unknown,
-  content: unknown,
-): SnapshotTag[] {
+export function deriveAbstractTopics(topicsSnapshot: unknown, content: unknown): SnapshotTag[] {
   if (!Array.isArray(topicsSnapshot)) return [];
   const bodyIds = collectInlineIds(content, 'topicMark', 'topicId');
   return (topicsSnapshot as SnapshotTag[]).filter((t) => t && t.id && !bodyIds.has(t.id));
 }
 
-export function deriveAbstractSages(
-  sagesSnapshot: unknown,
-  content: unknown,
-): SnapshotTag[] {
+export function deriveAbstractSages(sagesSnapshot: unknown, content: unknown): SnapshotTag[] {
   if (!Array.isArray(sagesSnapshot)) return [];
   const bodyIds = collectInlineIds(content, 'sageMark', 'sageId');
   return (sagesSnapshot as SnapshotTag[]).filter((s) => s && s.id && !bodyIds.has(s.id));
@@ -100,9 +94,7 @@ export function deriveAbstractSources(
 ): SourceSnapshotEntry[] {
   if (!Array.isArray(sourcesSnapshot)) return [];
   const bodyKeys = collectCitationKeys(content);
-  return (sourcesSnapshot as SourceSnapshotEntry[]).filter(
-    (s) => s && s.id && !bodyKeys.has(s.id),
-  );
+  return (sourcesSnapshot as SourceSnapshotEntry[]).filter((s) => s && s.id && !bodyKeys.has(s.id));
 }
 
 export function deriveAbstractReferences(
@@ -116,19 +108,13 @@ export function deriveAbstractReferences(
   );
 }
 
-export function deriveBodyTopics(
-  topicsSnapshot: unknown,
-  content: unknown,
-): SnapshotTag[] {
+export function deriveBodyTopics(topicsSnapshot: unknown, content: unknown): SnapshotTag[] {
   if (!Array.isArray(topicsSnapshot)) return [];
   const bodyIds = collectInlineIds(content, 'topicMark', 'topicId');
   return (topicsSnapshot as SnapshotTag[]).filter((t) => t && t.id && bodyIds.has(t.id));
 }
 
-export function deriveBodySages(
-  sagesSnapshot: unknown,
-  content: unknown,
-): SnapshotTag[] {
+export function deriveBodySages(sagesSnapshot: unknown, content: unknown): SnapshotTag[] {
   if (!Array.isArray(sagesSnapshot)) return [];
   const bodyIds = collectInlineIds(content, 'sageMark', 'sageId');
   return (sagesSnapshot as SnapshotTag[]).filter((s) => s && s.id && bodyIds.has(s.id));
@@ -140,9 +126,7 @@ export function deriveBodySources(
 ): SourceSnapshotEntry[] {
   if (!Array.isArray(sourcesSnapshot)) return [];
   const bodyKeys = collectCitationKeys(content);
-  return (sourcesSnapshot as SourceSnapshotEntry[]).filter(
-    (s) => s && s.id && bodyKeys.has(s.id),
-  );
+  return (sourcesSnapshot as SourceSnapshotEntry[]).filter((s) => s && s.id && bodyKeys.has(s.id));
 }
 
 export function deriveBodyReferences(

@@ -96,10 +96,7 @@ export async function deleteArticlesView(userId: string, viewId: string): Promis
   // is required — the active pointer falls back to "default view" naturally.
 }
 
-export async function setActiveArticlesView(
-  userId: string,
-  viewId: string | null,
-): Promise<void> {
+export async function setActiveArticlesView(userId: string, viewId: string | null): Promise<void> {
   await ensureUserSettings(userId);
   if (viewId !== null) {
     await loadOwnView(userId, viewId);

@@ -13,11 +13,7 @@ import { ImageNodeExtension } from '@/ui/extensions/image-node';
 import { TableExtensions } from '@/ui/extensions/table';
 import { ImageUploadButton } from './tiptap-editor/image-upload-button';
 import { useEditorState } from '@/ui/hooks/use-editor-state';
-import type {
-  SnapshotTag,
-  ReferenceTag,
-  SourceSnapshotItem,
-} from '@/ui/hooks/use-editor-state';
+import type { SnapshotTag, ReferenceTag, SourceSnapshotItem } from '@/ui/hooks/use-editor-state';
 import { useEditorPanels } from '@/ui/hooks/use-editor-panels';
 import { useSources } from '@/ui/hooks/use-sources';
 import { useAutoSave } from '@/ui/hooks/use-auto-save';
@@ -153,7 +149,12 @@ export function RevisionEditor({
 
   // Auto-save (disabled in MCR mode and preview mode)
   const autoSaveEnabled = !isMcrMode && editable;
-  const { saving, lastSaved, error: saveError, triggerSave } = useAutoSave({
+  const {
+    saving,
+    lastSaved,
+    error: saveError,
+    triggerSave,
+  } = useAutoSave({
     enabled: autoSaveEnabled,
     delay: 1500,
     onSave: async () => {
@@ -183,7 +184,9 @@ export function RevisionEditor({
     if (!editor || !autoSaveEnabled) return;
     const handler = () => triggerSave();
     editor.on('update', handler);
-    return () => { editor.off('update', handler); };
+    return () => {
+      editor.off('update', handler);
+    };
   }, [editor, autoSaveEnabled, triggerSave]);
 
   // Trigger auto-save when abstract entries change (body stays the same,
@@ -264,9 +267,7 @@ export function RevisionEditor({
             {editable && (
               <div className="sticky top-0 z-20">
                 <EditorToolbar editor={editor}>
-                  {editor && (
-                    <ImageUploadButton editor={editor} revisionId={revisionId} />
-                  )}
+                  {editor && <ImageUploadButton editor={editor} revisionId={revisionId} />}
                 </EditorToolbar>
 
                 {/* Toolbar panel anchors (zero-height when no panel is open) */}
@@ -309,10 +310,7 @@ export function RevisionEditor({
 
             <div className="bg-gray-100 px-4 py-6 rounded-b-lg">
               <div className="mx-auto max-w-360 rounded-sm bg-white shadow-md">
-                <div
-                  className="prose prose-sm max-w-none px-10 py-8"
-                  dir="rtl"
-                >
+                <div className="prose prose-sm max-w-none px-10 py-8" dir="rtl">
                   <ImageVisibilityProvider value={{ isOwner: true, imageStatuses: {} }}>
                     <EditorContent editor={editor} />
                   </ImageVisibilityProvider>
@@ -320,7 +318,6 @@ export function RevisionEditor({
               </div>
             </div>
           </div>
-
         </div>
 
         {/* Sidebar: sources + topics + references + sages */}

@@ -13,10 +13,7 @@ import type { SourceSnapshotItem } from '@/ui/hooks/use-editor-state';
 import { useListNavigation } from '@/ui/hooks/use-list-navigation';
 import { normalizeHebrewPunctuation } from '@/lib/hebrew-punctuation';
 import { buildSourceRangeLabel } from '@/lib/source-range-label';
-import {
-  buildCitationRangeFromSelection,
-  type SelectedRange,
-} from '@/lib/word-range';
+import { buildCitationRangeFromSelection, type SelectedRange } from '@/lib/word-range';
 import { SourceRangeViewer } from './source-range-viewer';
 
 interface SourcesPanelProps {
@@ -296,10 +293,7 @@ export function SourcesPanel({
               const isStart = startSource?.id === source.id;
               const isEnd = endSource?.id === source.id;
               const disabled =
-                !!startSource &&
-                !endSource &&
-                source.id !== startSource.id &&
-                !canBeEnd(source);
+                !!startSource && !endSource && source.id !== startSource.id && !canBeEnd(source);
               return (
                 <div
                   key={source.id}
@@ -317,14 +311,10 @@ export function SourcesPanel({
                     <span className="mr-1 text-[10px] text-gray-400">({source.book})</span>
                   </div>
                   {isStart && (
-                    <span className="rounded bg-amber-600 px-1 text-[10px] text-white">
-                      התחלה
-                    </span>
+                    <span className="rounded bg-amber-600 px-1 text-[10px] text-white">התחלה</span>
                   )}
                   {isEnd && (
-                    <span className="rounded bg-amber-700 px-1 text-[10px] text-white">
-                      סיום
-                    </span>
+                    <span className="rounded bg-amber-700 px-1 text-[10px] text-white">סיום</span>
                   )}
                 </div>
               );

@@ -1,0 +1,9 @@
+.next
+node_modules
+db/generated
+public
+docs
+package-lock.json
+next-env.d.ts
+*.md
+*Temparticle.html

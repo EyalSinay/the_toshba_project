@@ -16,10 +16,7 @@ const SELECT_FIELDS = {
   user: { select: { id: true, name: true } },
 } as const;
 
-export async function createAgreement(
-  revisionId: string,
-  userId: string,
-): Promise<DbAgreement> {
+export async function createAgreement(revisionId: string, userId: string): Promise<DbAgreement> {
   return prisma.agreement.create({
     data: { revisionId, userId },
     select: SELECT_FIELDS,

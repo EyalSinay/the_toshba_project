@@ -23,9 +23,7 @@ export interface CreateAgreementResult {
   approved: boolean;
 }
 
-export async function createAgreement(
-  input: CreateAgreementInput,
-): Promise<CreateAgreementResult> {
+export async function createAgreement(input: CreateAgreementInput): Promise<CreateAgreementResult> {
   const revision = await findRevisionById(input.revisionId);
   if (!revision) throw new Error('Revision not found');
 
