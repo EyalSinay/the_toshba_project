@@ -1,0 +1,12 @@
+# Secrets
+.env
+.env.*
+
+# Local settings
+.claude/settings.local.json
+
+# Generated / temporary
+node_modules/
+output/all_books.json
+*.tmp
+*.log

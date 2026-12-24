@@ -1,0 +1,6 @@
+להסרת טבלת המקורות מהדאטה-בייס, יש להיות בנתיב של הפרויקט ולהריץ בטרמינל:
+'TRUNCATE "Source";' | npx prisma db execute --stdin 2>&1
+
+לפתיחת הכרום עם גישה לקלוד:
+& "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222
+
