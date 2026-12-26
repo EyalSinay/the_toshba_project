@@ -132,6 +132,7 @@ If a file becomes large → split it
 | revision / draft / verification statuses, one active revision per article | `spec/state-machines.md` |
 | audit logging, notifications | `spec/audit-and-notifications.md` |
 | pagination, filtering, search | `spec/pagination-and-search.md` |
+| export API, access tokens, `toshba` CLI, local review page (planned, not implemented yet) | `spec/local-workspace.md` |
 
 ---
 
