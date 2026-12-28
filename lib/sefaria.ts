@@ -3,12 +3,38 @@ const TIMEOUT_MS = 10_000;
 
 const texts = new Map<string, string>();
 
-/** Text from Sefaria arrives as a string or as nested arrays of HTML strings. */
+const NAMED_CHARACTERS: Record<string, string> = {
+  nbsp: ' ',
+  thinsp: ' ',
+  ensp: ' ',
+  emsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+/** Reads one HTML character reference, such as `&nbsp;` or `&#1488;`. An unknown one stays as it is. */
+function decodeCharacter(reference: string, name: string): string {
+  if (!name.startsWith('#')) return NAMED_CHARACTERS[name] ?? reference;
+  const isHex = name[1] === 'x' || name[1] === 'X';
+  const code = Number.parseInt(name.slice(isHex ? 2 : 1), isHex ? 16 : 10);
+  return code <= 0x10ffff ? String.fromCodePoint(code) : reference;
+}
+
+/**
+ * Text from Sefaria arrives as a string or as nested arrays of HTML strings.
+ * Words are separated by exactly one space, since a citation counts them.
+ */
 export function toPlainText(hebrew: unknown): string {
   const parts = Array.isArray(hebrew) ? hebrew.flat(Infinity) : [hebrew ?? ''];
   return parts
     .join(' ')
+    .replace(/<br\b[^>]*>/gi, ' ')
     .replace(/<[^>]+>/g, '')
+    .replace(/&(#\d+|#x[\da-f]+|[a-z]+);/gi, decodeCharacter)
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
