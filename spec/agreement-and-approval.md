@@ -16,7 +16,7 @@ Rules:
 
 Policy:
 
-- fixed threshold: 35 agreements
+- fixed threshold: 2 agreements. A revision that already has enough when the threshold is lowered is approved by the next agreement, or manually
 - threshold value must come from a central configuration file (never hardcoded in domain logic)
 - no role weighting and no dynamic threshold logic
 
@@ -26,7 +26,7 @@ Policy:
 
 A revision is approved when:
 
-1. It reaches 35 agreements OR
+1. It reaches the threshold of agreements OR
 2. Approved manually by Admin or Senior (system override)
 
 Additionally:

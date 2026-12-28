@@ -4,7 +4,8 @@ import { createManySources } from '@/db/source-repository';
 import { unauthorized } from '@/domain/errors';
 import { apiSuccess } from '@/lib/api-error';
 import { parseBody, route } from '@/lib/api-handler';
-import { getCachedSources, invalidateSourcesCache } from '@/lib/sources-cache';
+import { searchParam } from '@/lib/request-schemas';
+import { getSourceCatalog, invalidateSourcesCache } from '@/lib/sources-cache';
 
 const sourceSchema = z.object({
   id: z.string().min(1).optional(),
@@ -14,6 +15,7 @@ const sourceSchema = z.object({
   bookIndex: z.number().int().min(0),
   sourceIndex: z.number().int().min(0),
 });
+const MAX_RESULTS = 50;
 const bodySchema = z.object({ sources: z.array(sourceSchema).min(1) });
 
 /** Compares digests, which have equal length, in constant time. */
@@ -30,7 +32,11 @@ function assertLoaderAuthorized(request: Request): void {
   if (!isSameSecret(given, expected)) throw unauthorized();
 }
 
-export const GET = route(async () => apiSuccess(await getCachedSources()));
+/** Searches the catalog. Without `search` it returns the first sources. */
+export const GET = route(async ({ request }) => {
+  const catalog = await getSourceCatalog();
+  return apiSuccess(catalog.search(searchParam(request.nextUrl) ?? '', MAX_RESULTS));
+});
 
 export const POST = route(async ({ request }) => {
   assertLoaderAuthorized(request);

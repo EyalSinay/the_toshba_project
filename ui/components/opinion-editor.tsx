@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ContentNode } from '@/domain/content/document';
+import type { Source } from '@/domain/source/catalog';
 import { useAutoSave } from '@/ui/hooks/use-auto-save';
 import { useBeforeUnload } from '@/ui/hooks/use-before-unload';
 import { useDocumentEditor } from '@/ui/hooks/use-document-editor';
@@ -15,6 +16,8 @@ import { DocumentEditor } from './tiptap-editor/document-editor';
 interface OpinionEditorProps {
   responseId: string;
   initialContent: ContentNode;
+  /** The sources that `initialContent` cites. */
+  initialSources: Source[];
   initialClusterId: string;
   isPublished: boolean;
   articlePath: string;
@@ -27,13 +30,14 @@ interface OpinionEditorProps {
 export function OpinionEditor({
   responseId,
   initialContent,
+  initialSources,
   initialClusterId,
   isPublished,
   articlePath,
 }: OpinionEditorProps) {
   const router = useRouter();
   const url = `/api/opinions/${responseId}`;
-  const document = useDocumentEditor({ initialContent, onChange: () => touch() });
+  const document = useDocumentEditor({ initialContent, initialSources, onChange: () => touch() });
   const { status, error, touch, flush, discard, isUnsaved, isStuck } = useAutoSave({
     save: () =>
       api(url, { method: 'PATCH', body: { content: document.content, published: false } }),

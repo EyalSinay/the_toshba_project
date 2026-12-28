@@ -4,7 +4,7 @@
  */
 export const SYSTEM_CONFIG = {
   /** Number of agreements required to approve a revision */
-  AGREEMENT_THRESHOLD: 35,
+  AGREEMENT_THRESHOLD: 2,
 
   /** Application name */
   APP_NAME: 'תושב"ע',

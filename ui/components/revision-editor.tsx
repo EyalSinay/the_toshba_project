@@ -34,6 +34,7 @@ export function RevisionEditor({ data, mode, viewPath, afterDeletePath }: Revisi
 
   const document = useDocumentEditor({
     initialContent: data.content,
+    initialSources: data.sources,
     initialAttached: data.attached,
     onChange: handleChange,
   });

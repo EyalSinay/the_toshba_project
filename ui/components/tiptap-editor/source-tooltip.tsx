@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { rangeIncludesWord, type CitationRange } from '@/domain/content/citation';
 import { useSourceTexts } from '@/ui/hooks/use-source-texts';
-import { sourcesInRange, useSources } from '@/ui/hooks/use-sources';
+import { useSourceRange } from '@/ui/hooks/use-sources';
 import { SourceWords } from './source-words';
 
 const WIDTH = 384;
@@ -75,10 +75,9 @@ export function SourceTooltip({ range, children, focusable = false }: SourceTool
   );
 }
 
-/** Loads the catalog and the texts only once the tooltip opens. */
+/** Loads the sources and their texts only once the tooltip opens. */
 function CitedText({ range }: { range: CitationRange }) {
-  const { sources, isReady, isError } = useSources();
-  const cited = useMemo(() => sourcesInRange(sources, range), [sources, range]);
+  const { sources: cited, isReady, isError } = useSourceRange(range);
   const texts = useSourceTexts(cited);
 
   if (isError) return 'המקור לא נטען';

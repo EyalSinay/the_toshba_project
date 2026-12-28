@@ -1,14 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { TagRef } from '@/domain/articles-list/view-config';
 import { normalizeHebrewPunctuation } from '@/lib/hebrew-punctuation';
 import { ErrorText } from '@/ui/components/error-text';
 import { RemoveButton } from '@/ui/components/remove-button';
-import { useSources } from '@/ui/hooks/use-sources';
+import { useSourceSearch } from '@/ui/hooks/use-sources';
 import { api } from '@/ui/lib/api';
-import { searchSources } from '@/ui/lib/search-sources';
 import { CheckboxList } from './tags-filter';
 
 interface SourcesFilterProps {
@@ -96,11 +95,8 @@ function BooksSection({ selected, onChange }: SectionProps<string>) {
 
 function SourceSection({ selected, onChange }: SectionProps<TagRef>) {
   const [input, setInput] = useState('');
-  const { sources, isError } = useSources();
-  const matches = useMemo(
-    () => (input.trim() ? searchSources(sources, input) : []),
-    [sources, input],
-  );
+  const hasInput = input.trim() !== '';
+  const { results: matches, searching, failed } = useSourceSearch(input);
   const selectedIds = new Set(selected.map(({ id }) => id));
 
   return (
@@ -127,7 +123,7 @@ function SourceSection({ selected, onChange }: SectionProps<TagRef>) {
         value={input}
         onChange={(event) => setInput(event.target.value)}
       />
-      {isError && <ErrorText>רשימת המקורות לא נטענה</ErrorText>}
+      {failed && <ErrorText>רשימת המקורות לא נטענה</ErrorText>}
       {matches.length > 0 && (
         <ul className="max-h-44 overflow-y-auto rounded-md border border-gray-200 text-sm">
           {matches
@@ -148,8 +144,8 @@ function SourceSection({ selected, onChange }: SectionProps<TagRef>) {
             ))}
         </ul>
       )}
-      {input.trim() && matches.length === 0 && !isError && (
-        <p className="text-xs text-gray-600">לא נמצאו מקורות</p>
+      {hasInput && matches.length === 0 && !failed && (
+        <p className="text-xs text-gray-600">{searching ? 'מחפש…' : 'לא נמצאו מקורות'}</p>
       )}
     </section>
   );

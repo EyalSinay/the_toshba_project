@@ -2,24 +2,31 @@
 
 import { useRef } from 'react';
 import { rangeIncludesWord, type CitationRange } from '@/domain/content/citation';
+import type { Source } from '@/domain/source/catalog';
 import {
   buildCitationRangeFromSelection,
   snapSelectionToWords,
   type SelectedRange,
 } from '@/lib/word-range';
 import { useSourceTexts, type SourceText } from '@/ui/hooks/use-source-texts';
-import type { SourceItem } from '@/ui/hooks/use-sources';
 import { SourceWords } from './source-words';
 
 interface SourceRangeViewerProps {
   /** The picked sources, all of one book, in reading order. */
-  sources: SourceItem[];
+  sources: Source[];
+  /** Shown while there are none. */
+  emptyText: string;
   range: CitationRange | null;
   onRangeChange: (range: CitationRange | null) => void;
 }
 
 /** Shows the text of the picked sources, to mark the cited words with the mouse. */
-export function SourceRangeViewer({ sources, range, onRangeChange }: SourceRangeViewerProps) {
+export function SourceRangeViewer({
+  sources,
+  emptyText,
+  range,
+  onRangeChange,
+}: SourceRangeViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const texts = useSourceTexts(sources);
   const everything = selectEverything(texts);
@@ -46,9 +53,7 @@ export function SourceRangeViewer({ sources, range, onRangeChange }: SourceRange
         onMouseUp={handleMouseUp}
         className="h-72 space-y-4 overflow-y-auto rounded-md border border-gray-200 bg-gray-50 p-3 font-serif leading-7"
       >
-        {sources.length === 0 && (
-          <p className="font-sans text-sm text-gray-600">הטקסט יופיע כאן אחרי בחירת מקור.</p>
-        )}
+        {sources.length === 0 && <p className="font-sans text-sm text-gray-600">{emptyText}</p>}
         {texts.map((text) => (
           <section key={text.source.id}>
             <h3 className="font-sans text-xs text-gray-600">{text.source.label}</h3>

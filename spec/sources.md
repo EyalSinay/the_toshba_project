@@ -25,7 +25,17 @@ book's file-position in `books_selection.json` and `sourceIndex` as a
 - **Auth:** `Authorization: Bearer <secret>` header. The secret is read from `process.env.SOURCES_ADMIN_SECRET`. Missing/incorrect token → 401. Missing env var → 500.
 - **Body:** `{ sources: [{ id?, book, label, path, bookIndex, sourceIndex }, ...] }` (Zod-validated). `id` is optional; supplying it allows idempotent re-runs (re-inserting the same `id` is silently skipped via `createMany skipDuplicates: true`). When omitted, a fresh cuid is generated and re-runs will create duplicates — callers that want idempotency MUST supply stable ids.
 - **Response:** `{ inserted: number }` with HTTP 201.
-- **Cache:** the GET endpoint serves from an in-process memory cache in `lib/sources-cache.ts` (Next.js `unstable_cache` is unusable here — the serialized table exceeds its 2MB per-entry limit). On successful POST, the handler clears the cache so subsequent reads see the new rows. The admin endpoint `POST /api/admin/cache/reset-sources` exposes the same invalidation for manual use.
+- **Cache:** the read endpoints below serve from an in-process memory cache in `lib/sources-cache.ts` (Next.js `unstable_cache` is unusable here — the serialized table exceeds its 2MB per-entry limit). On successful POST, the handler clears the cache so subsequent reads see the new rows. The admin endpoint `POST /api/admin/cache/reset-sources` exposes the same invalidation for manual use.
+
+### Reading the catalog
+
+The catalog has tens of thousands of sources, so the browser never loads all of it. It asks for what it needs, from public endpoints that answer from the memory cache:
+
+- `GET /api/sources?search=` — up to 50 sources whose label or book contains the text, in catalog order. Hebrew and plain quotation marks match each other. Without `search`, the first 50. Used by the picker and by the source filter of the `/articles` table, a moment after the user stops typing.
+- `GET /api/sources/range?bookIndex=&startSourceIndex=&endSourceIndex=` — the sources of one range. Used by the citation tooltip and by the picker.
+- `GET /api/sources/<id>` — one source, or 404.
+
+An editor opens with the sources its text already cites, sent with the page. A cited source that was added since, for example by pasting, is loaded by its id. A revision is not saved while such a source is loading or has failed to load, so that its `sourcesSnapshot` never loses it.
 
 ### Range citations + word focus
 
