@@ -1,5 +1,6 @@
 import { Node, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import type { JsonObject } from '@/domain/json';
 
 interface TagNodeOptions {
   name: string;
@@ -60,7 +61,7 @@ export function getSelectedText(editor: Editor): string {
 }
 
 /** Inserts a node at the caret, in place of the selection if there is one. */
-export function insertAtom(editor: Editor, type: string, attrs: Record<string, unknown>) {
+export function insertAtom(editor: Editor, type: string, attrs: JsonObject) {
   editor.chain().focus().deleteSelection().insertContent({ type, attrs }).run();
 }
 

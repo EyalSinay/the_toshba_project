@@ -1,13 +1,17 @@
 import { notFound } from '@/domain/errors';
 import { db, withTransaction } from './prisma';
-import type { DbArticleSnapshot } from './article-repository';
+import type { ContentNode } from '@/domain/content/document';
+import type { SnapshotInput } from '@/domain/content/snapshot';
+import type { Prisma } from './generated/prisma/client';
+import { fromJson, toJson } from './json';
+import { SNAPSHOT_SELECT, toDbSnapshot, type DbArticleSnapshot } from './snapshot-row';
 import type { RevisionStatus } from '@/db/generated/prisma/enums';
 
 export interface DbRevision {
   id: string;
   articleId: string | null;
   title: string;
-  content: unknown;
+  content: ContentNode;
   status: RevisionStatus;
   createdByUserId: string;
   snapshotId: string;
@@ -17,15 +21,6 @@ export interface DbRevision {
   createdBy: { id: string; name: string };
   article: { id: string; title: string; slug: string } | null;
 }
-
-const SNAPSHOT_SELECT = {
-  id: true,
-  sourcesSnapshot: true,
-  topicsSnapshot: true,
-  sagesSnapshot: true,
-  referencesSnapshot: true,
-  contentLength: true,
-} as const;
 
 const REVISION_SELECT = {
   id: true,
@@ -42,12 +37,14 @@ const REVISION_SELECT = {
   article: { select: { id: true, title: true, slug: true } },
 } as const;
 
-export interface SnapshotInput {
-  sourcesSnapshot?: unknown;
-  topicsSnapshot?: unknown;
-  sagesSnapshot?: unknown;
-  referencesSnapshot?: unknown;
-  contentLength?: number;
+type RevisionRow = Prisma.ArticleRevisionGetPayload<{ select: typeof REVISION_SELECT }>;
+
+function toDbRevision(row: RevisionRow): DbRevision {
+  return {
+    ...row,
+    content: fromJson<ContentNode>(row.content),
+    snapshot: toDbSnapshot(row.snapshot),
+  };
 }
 
 /** Keeps only the snapshot fields the caller supplied, so the rest stay untouched. */
@@ -55,56 +52,59 @@ function toSnapshotData(snapshot: SnapshotInput = {}) {
   const { sourcesSnapshot, topicsSnapshot, sagesSnapshot, referencesSnapshot, contentLength } =
     snapshot;
   return {
-    ...(sourcesSnapshot !== undefined ? { sourcesSnapshot: sourcesSnapshot as object } : {}),
-    ...(topicsSnapshot !== undefined ? { topicsSnapshot: topicsSnapshot as object } : {}),
-    ...(sagesSnapshot !== undefined ? { sagesSnapshot: sagesSnapshot as object } : {}),
-    ...(referencesSnapshot !== undefined
-      ? { referencesSnapshot: referencesSnapshot as object }
-      : {}),
+    ...(sourcesSnapshot !== undefined ? { sourcesSnapshot: toJson(sourcesSnapshot) } : {}),
+    ...(topicsSnapshot !== undefined ? { topicsSnapshot: toJson(topicsSnapshot) } : {}),
+    ...(sagesSnapshot !== undefined ? { sagesSnapshot: toJson(sagesSnapshot) } : {}),
+    ...(referencesSnapshot !== undefined ? { referencesSnapshot: toJson(referencesSnapshot) } : {}),
     ...(contentLength !== undefined ? { contentLength } : {}),
   };
 }
 
 export async function createRevisionWithSnapshot(data: {
   title: string;
-  content?: unknown;
+  content?: ContentNode;
   createdByUserId: string;
   articleId?: string;
   snapshot?: SnapshotInput;
 }): Promise<DbRevision> {
   return withTransaction(async () => {
     const snapshot = await db().articleSnapshot.create({ data: toSnapshotData(data.snapshot) });
-    return db().articleRevision.create({
-      data: {
-        title: data.title,
-        content: (data.content ?? {}) as object,
-        createdByUserId: data.createdByUserId,
-        articleId: data.articleId ?? null,
-        snapshotId: snapshot.id,
-      },
-      select: REVISION_SELECT,
-    });
+    return toDbRevision(
+      await db().articleRevision.create({
+        data: {
+          title: data.title,
+          content: toJson(data.content ?? {}),
+          createdByUserId: data.createdByUserId,
+          articleId: data.articleId ?? null,
+          snapshotId: snapshot.id,
+        },
+        select: REVISION_SELECT,
+      }),
+    );
   });
 }
 
 export async function findRevisionById(id: string): Promise<DbRevision | null> {
-  return db().articleRevision.findUnique({ where: { id }, select: REVISION_SELECT });
+  const row = await db().articleRevision.findUnique({ where: { id }, select: REVISION_SELECT });
+  return row && toDbRevision(row);
 }
 
 export async function listRevisionsByArticle(articleId: string): Promise<DbRevision[]> {
-  return db().articleRevision.findMany({
+  const rows = await db().articleRevision.findMany({
     where: { articleId },
     select: REVISION_SELECT,
     orderBy: { createdAt: 'desc' },
   });
+  return rows.map(toDbRevision);
 }
 
 export async function listPendingRevisionsByArticle(articleId: string): Promise<DbRevision[]> {
-  return db().articleRevision.findMany({
+  const rows = await db().articleRevision.findMany({
     where: { articleId, status: 'Pending' },
     select: REVISION_SELECT,
     orderBy: { createdAt: 'desc' },
   });
+  return rows.map(toDbRevision);
 }
 
 export async function listRevisionsByUser(
@@ -118,11 +118,12 @@ export async function listRevisionsByUser(
   const statusFilter =
     statuses.length === 1 ? { status: statuses[0] } : { status: { in: statuses } };
 
-  return db().articleRevision.findMany({
+  const rows = await db().articleRevision.findMany({
     where: { createdByUserId: userId, ...statusFilter },
     select: REVISION_SELECT,
     orderBy: { updatedAt: 'desc' },
   });
+  return rows.map(toDbRevision);
 }
 
 export async function listPendingRevisions(
@@ -132,13 +133,14 @@ export async function listPendingRevisions(
   } = {},
 ): Promise<DbRevision[]> {
   const limit = opts.limit ?? 50;
-  return db().articleRevision.findMany({
+  const rows = await db().articleRevision.findMany({
     where: { status: 'Pending' },
     select: REVISION_SELECT,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,
     ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
   });
+  return rows.map(toDbRevision);
 }
 
 export async function updateRevisionContent(
@@ -146,7 +148,7 @@ export async function updateRevisionContent(
   data: {
     title: string;
     /** Omit to leave the stored content as it is. */
-    content?: unknown;
+    content?: ContentNode;
     snapshot: SnapshotInput;
   },
 ): Promise<DbRevision> {
@@ -162,14 +164,16 @@ export async function updateRevisionContent(
       data: toSnapshotData(data.snapshot),
     });
 
-    return db().articleRevision.update({
-      where: { id },
-      data: {
-        title: data.title,
-        ...(data.content !== undefined ? { content: data.content as object } : {}),
-      },
-      select: REVISION_SELECT,
-    });
+    return toDbRevision(
+      await db().articleRevision.update({
+        where: { id },
+        data: {
+          title: data.title,
+          ...(data.content !== undefined ? { content: toJson(data.content) } : {}),
+        },
+        select: REVISION_SELECT,
+      }),
+    );
   });
 }
 
@@ -177,19 +181,23 @@ export async function updateRevisionStatus(
   id: string,
   status: RevisionStatus,
 ): Promise<DbRevision> {
-  return db().articleRevision.update({
-    where: { id },
-    data: { status },
-    select: REVISION_SELECT,
-  });
+  return toDbRevision(
+    await db().articleRevision.update({
+      where: { id },
+      data: { status },
+      select: REVISION_SELECT,
+    }),
+  );
 }
 
 export async function linkRevisionToArticle(id: string, articleId: string): Promise<DbRevision> {
-  return db().articleRevision.update({
-    where: { id },
-    data: { articleId },
-    select: REVISION_SELECT,
-  });
+  return toDbRevision(
+    await db().articleRevision.update({
+      where: { id },
+      data: { articleId },
+      select: REVISION_SELECT,
+    }),
+  );
 }
 
 export async function deleteRevision(id: string): Promise<void> {
@@ -216,11 +224,12 @@ export async function findActiveRevisionByArticleAndUser(
 }
 
 export async function listDraftRevisionsByArticle(articleId: string): Promise<DbRevision[]> {
-  return db().articleRevision.findMany({
+  const rows = await db().articleRevision.findMany({
     where: { articleId, status: 'Draft' },
     select: REVISION_SELECT,
     orderBy: { createdAt: 'desc' },
   });
+  return rows.map(toDbRevision);
 }
 
 export interface RevisionStatusInfo {

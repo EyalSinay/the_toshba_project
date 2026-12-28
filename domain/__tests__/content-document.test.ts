@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { collectImageUsages, documentSchema } from '../content/document';
 
-const image = (src: unknown) => ({
+const image = (src?: string) => ({
   type: 'doc',
   content: [{ type: 'uploadedImage', attrs: { imageId: 'i1', src } }],
 });
@@ -28,6 +28,10 @@ describe('documents from the browser', () => {
     for (const value of [null, [], 'text', { content: 'text' }, { content: [null] }]) {
       expect(isValid(value)).toBe(false);
     }
+  });
+
+  it.each([null, 'text', []])('are refused when the attributes of a node are %j', (attrs) => {
+    expect(isValid({ type: 'doc', content: [{ type: 'sourceCitation', attrs }] })).toBe(false);
   });
 
   it('are refused when nested too deeply', () => {

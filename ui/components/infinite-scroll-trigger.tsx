@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { ErrorText } from './error-text';
 
 interface InfiniteScrollTriggerProps {
-  onTrigger: () => unknown;
+  onTrigger: () => void;
   hasMore: boolean;
   isLoading: boolean;
   /** The last page failed, so the next try waits for the user. */

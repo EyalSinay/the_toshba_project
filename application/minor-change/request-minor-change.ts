@@ -1,3 +1,5 @@
+import type { ContentNode } from '@/domain/content/document';
+import type { SnapshotInput } from '@/domain/content/snapshot';
 import { conflict } from '@/domain/errors';
 import { canRequestMinorChange } from '@/domain/minor-change/rules';
 import { canContribute } from '@/domain/permissions/rules';
@@ -21,8 +23,8 @@ export interface RequestMinorChangeInput {
   revisionId: string;
   message?: string;
   title?: string;
-  content?: unknown;
-  snapshotData?: unknown;
+  content?: ContentNode;
+  snapshotData?: SnapshotInput;
 }
 
 export async function requestMinorChange(

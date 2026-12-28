@@ -41,7 +41,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
     listPendingRevisionsByArticle(article.id),
     viewer ? findActiveRevisionByArticleAndUser(article.id, viewer.id) : null,
   ]);
-  const imageStatuses = await getImageStatusMap(currentRevision?.content);
+  const imageStatuses = await getImageStatusMap(currentRevision?.content ?? {});
   const isVerified = viewer?.status === 'VerifiedUser';
 
   return (

@@ -38,7 +38,7 @@ export default async function ProposedRevisionPage({
     : null;
   const [proposedImages, currentImages] = await Promise.all([
     getImageStatusMap(revision.content),
-    getImageStatusMap(current?.content),
+    getImageStatusMap(current?.content ?? {}),
   ]);
 
   return (

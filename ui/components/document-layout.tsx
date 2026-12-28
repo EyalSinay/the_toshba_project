@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { Snapshot, TagEntry } from '@/domain/content/snapshot';
 
 interface DocumentLayoutProps {
   /** Side panel with the document's sources, topics, references and sages. */
@@ -20,12 +21,11 @@ export function DocumentLayout({ sidebar, aside, children }: DocumentLayoutProps
 }
 
 interface SnapshotTagsProps {
-  snapshot: { topicsSnapshot?: unknown; sagesSnapshot?: unknown } | null;
+  snapshot: Pick<Snapshot, 'topicsSnapshot' | 'sagesSnapshot'> | null;
 }
 
-function joinTexts(tags: unknown): string {
-  if (!Array.isArray(tags)) return '';
-  return (tags as Array<{ text: string }>).map((tag) => tag.text).join(', ');
+function joinTexts(tags: TagEntry[] = []): string {
+  return tags.map((tag) => tag.text).join(', ');
 }
 
 /** The topics and sages lines under a document's title. */

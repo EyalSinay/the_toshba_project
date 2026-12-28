@@ -1,5 +1,5 @@
 import { listImageRecords } from '@/db/image-repository';
-import { collectImageUsages } from '@/domain/content/document';
+import { collectImageUsages, type ContentNode } from '@/domain/content/document';
 import type { ImageStatus } from '@/domain/types';
 
 export type ImageStatusMap = Record<string, ImageStatus>;
@@ -9,7 +9,7 @@ export type ImageStatusMap = Record<string, ImageStatus>;
  * and its address, so an address that isn't the one recorded for that image
  * counts as rejected: it would show a file nobody approved.
  */
-export async function getImageStatusMap(document: unknown): Promise<ImageStatusMap> {
+export async function getImageStatusMap(document: ContentNode): Promise<ImageStatusMap> {
   const usages = collectImageUsages(document);
   const records = await listImageRecords([...new Set(usages.map((usage) => usage.imageId))]);
   const recordById = new Map(records.map((record) => [record.id, record]));

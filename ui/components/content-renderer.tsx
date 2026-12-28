@@ -3,10 +3,11 @@
 import { useEditor, EditorContent } from '@tiptap/react';
 import { documentExtensions, toDocument } from '@/ui/extensions/document';
 import { ImageVisibilityProvider } from '@/ui/components/image-visibility-context';
+import type { ContentNode } from '@/domain/content/document';
 import type { ImageStatusMap } from '@/lib/image-status-map';
 
 interface ContentRendererProps {
-  content: unknown;
+  content: ContentNode;
   isOwner: boolean;
   imageStatuses: ImageStatusMap;
   className?: string;

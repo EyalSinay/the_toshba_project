@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import type { ContentNode } from '@/domain/content/document';
 import { agreementCountLabel } from '@/domain/labels';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
 import { useAction } from '@/ui/hooks/use-action';
@@ -16,7 +17,7 @@ import { OutdatedNote } from './outdated-note';
 interface Opinion {
   id: string;
   userId: string;
-  content: unknown;
+  content: ContentNode;
   createdAt: string;
   savedAtRevisionId: string;
   published: boolean;

@@ -6,7 +6,7 @@ import { createAuditLog } from '@/db/audit-log-repository';
 import { updateMinorChangeRequestStatus } from '@/db/minor-change-repository';
 import { createNotification } from '@/db/notification-repository';
 import { withTransaction } from '@/db/prisma';
-import { updateRevisionContent, type SnapshotInput } from '@/db/revision-repository';
+import { updateRevisionContent } from '@/db/revision-repository';
 import { lockAndLoadPendingRequest } from './_lock-request';
 
 export interface ApproveMinorChangeInput {
@@ -41,7 +41,7 @@ export async function approveMinorChange({
       await updateRevisionContent(revision.id, {
         title: request.title ?? revision.title,
         content: request.content ?? revision.content,
-        snapshot: (request.snapshotData ?? {}) as SnapshotInput,
+        snapshot: request.snapshotData ?? {},
       });
     }
 

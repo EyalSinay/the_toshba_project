@@ -7,7 +7,7 @@ interface Action {
   pending: boolean;
   error: string;
   setError: (message: string) => void;
-  /** Runs one call at a time and resolves to whether it succeeded. */
+  /** Runs one call at a time and resolves to whether it succeeded, whatever it returned. */
   run: (work: () => Promise<unknown>) => Promise<boolean>;
 }
 

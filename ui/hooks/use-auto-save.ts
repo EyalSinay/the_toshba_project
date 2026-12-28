@@ -6,7 +6,7 @@ import { toErrorMessage } from '@/ui/lib/api';
 export type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
 
 interface AutoSaveOptions {
-  /** Sends what is on the screen now. */
+  /** Sends what is on the screen now. What it resolves to is not used. */
   save: () => Promise<unknown>;
   /** Holds saving back until everything `save` sends has loaded. */
   ready?: boolean;

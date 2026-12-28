@@ -52,15 +52,14 @@ export async function getArticlesViewBundle(userId: string): Promise<ArticlesVie
 
 export async function createArticlesView(
   userId: string,
-  data: { name: string; config: unknown },
+  data: { name: string; config: ArticlesViewConfig },
 ): Promise<ArticlesViewBundle['views'][number]> {
   const settings = await ensureUserSettings(userId);
-  const config = articlesViewConfigSchema.parse(data.config);
   const row = await repoCreate({
     userSettingsId: settings.id,
     name: data.name,
     scope: TABLE_VIEW_SCOPE_ARTICLES,
-    config,
+    config: data.config,
   });
   return toArticlesView(row);
 }
@@ -75,15 +74,10 @@ async function loadOwnView(userId: string, viewId: string): Promise<DbTableView>
 export async function updateArticlesView(
   userId: string,
   viewId: string,
-  data: { name?: string; config?: unknown },
+  data: { name?: string; config?: ArticlesViewConfig },
 ): Promise<ArticlesViewBundle['views'][number]> {
   await loadOwnView(userId, viewId);
-  const parsedConfig =
-    data.config !== undefined ? articlesViewConfigSchema.parse(data.config) : undefined;
-  const row = await repoUpdate(viewId, {
-    name: data.name,
-    config: parsedConfig,
-  });
+  const row = await repoUpdate(viewId, data);
   return toArticlesView(row);
 }
 

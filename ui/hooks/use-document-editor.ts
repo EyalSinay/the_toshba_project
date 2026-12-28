@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { JSONContent } from '@tiptap/core';
 import { useEditor } from '@tiptap/react';
+import type { ContentNode } from '@/domain/content/document';
 import {
   EMPTY_SNAPSHOT,
   mergeSnapshots,
@@ -27,7 +27,7 @@ const REMOVE_FROM_TEXT = {
 };
 
 interface DocumentEditorOptions {
-  initialContent: unknown;
+  initialContent: ContentNode;
   /** Entries that are attached to the document without being in its text. */
   initialAttached?: Snapshot;
   /** Called after the user changes the text or the attached entries. */
@@ -42,7 +42,7 @@ export function useDocumentEditor({
   initialAttached = EMPTY_SNAPSHOT,
   onChange,
 }: DocumentEditorOptions) {
-  const [content, setContent] = useState(initialContent as JSONContent);
+  const [content, setContent] = useState(initialContent);
   const [attached, setAttached] = useState(initialAttached);
   const { byId: sourcesById, isReady, isError, refetch } = useSources();
 

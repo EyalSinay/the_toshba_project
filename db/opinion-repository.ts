@@ -1,3 +1,6 @@
+import type { ContentNode } from '@/domain/content/document';
+import type { Prisma } from './generated/prisma/client';
+import { fromJson, toJson } from './json';
 import { db } from './prisma';
 
 // ─── Types ──────────────────────────────────────────────
@@ -20,7 +23,7 @@ export interface DbOpinionResponse {
   savedAtRevisionId: string;
   userId: string;
   published: boolean;
-  content: unknown;
+  content: ContentNode;
   createdAt: Date;
   updatedAt: Date;
   user: { id: string; name: string };
@@ -62,6 +65,12 @@ const RESPONSE_SELECT = {
   cluster: { select: { id: true, title: true, visibility: true, ownerUserId: true } },
   _count: { select: { agreements: true } },
 } as const;
+
+type ResponseRow = Prisma.OpinionResponseGetPayload<{ select: typeof RESPONSE_SELECT }>;
+
+function toDbResponse(row: ResponseRow): DbOpinionResponse {
+  return { ...row, content: fromJson<ContentNode>(row.content) };
+}
 
 const ACCESS_SELECT = {
   id: true,
@@ -174,45 +183,50 @@ export async function createResponse(data: {
   articleId: string;
   savedAtRevisionId: string;
   userId: string;
-  content?: unknown;
+  content?: ContentNode;
 }): Promise<DbOpinionResponse> {
-  return db().opinionResponse.create({
-    data: {
-      cluster: { connect: { id: data.clusterId } },
-      article: { connect: { id: data.articleId } },
-      savedAtRevision: { connect: { id: data.savedAtRevisionId } },
-      user: { connect: { id: data.userId } },
-      content: (data.content ?? {}) as object,
-    },
-    select: RESPONSE_SELECT,
-  });
+  return toDbResponse(
+    await db().opinionResponse.create({
+      data: {
+        cluster: { connect: { id: data.clusterId } },
+        article: { connect: { id: data.articleId } },
+        savedAtRevision: { connect: { id: data.savedAtRevisionId } },
+        user: { connect: { id: data.userId } },
+        content: toJson(data.content ?? {}),
+      },
+      select: RESPONSE_SELECT,
+    }),
+  );
 }
 
 export async function findResponseById(id: string): Promise<DbOpinionResponse | null> {
-  return db().opinionResponse.findUnique({ where: { id }, select: RESPONSE_SELECT });
+  const row = await db().opinionResponse.findUnique({ where: { id }, select: RESPONSE_SELECT });
+  return row && toDbResponse(row);
 }
 
 export async function updateResponseFields(
   id: string,
   data: {
-    content?: unknown;
+    content?: ContentNode;
     clusterId?: string;
     savedAtRevisionId?: string;
     published?: boolean;
   },
 ): Promise<DbOpinionResponse> {
-  return db().opinionResponse.update({
-    where: { id },
-    data: {
-      ...(data.content !== undefined ? { content: data.content as object } : {}),
-      ...(data.clusterId !== undefined ? { cluster: { connect: { id: data.clusterId } } } : {}),
-      ...(data.savedAtRevisionId !== undefined
-        ? { savedAtRevision: { connect: { id: data.savedAtRevisionId } } }
-        : {}),
-      ...(data.published !== undefined ? { published: data.published } : {}),
-    },
-    select: RESPONSE_SELECT,
-  });
+  return toDbResponse(
+    await db().opinionResponse.update({
+      where: { id },
+      data: {
+        ...(data.content !== undefined ? { content: toJson(data.content) } : {}),
+        ...(data.clusterId !== undefined ? { cluster: { connect: { id: data.clusterId } } } : {}),
+        ...(data.savedAtRevisionId !== undefined
+          ? { savedAtRevision: { connect: { id: data.savedAtRevisionId } } }
+          : {}),
+        ...(data.published !== undefined ? { published: data.published } : {}),
+      },
+      select: RESPONSE_SELECT,
+    }),
+  );
 }
 
 export async function reassignResponsesBetweenClusters(
@@ -262,11 +276,12 @@ export async function listResponsesByArticle(
     ? { OR: [{ published: true }, { userId: viewerUserId }] }
     : { published: true };
 
-  return db().opinionResponse.findMany({
+  const rows = await db().opinionResponse.findMany({
     where: { articleId, AND: [clusterVisibility, publicationFilter] },
     select: RESPONSE_SELECT,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,
     ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
   });
+  return rows.map(toDbResponse);
 }
