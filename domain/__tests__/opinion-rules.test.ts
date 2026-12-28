@@ -4,6 +4,7 @@ import {
   canEditResponse,
   canDeleteResponse,
   canViewCluster,
+  canViewResponse,
   canEditCluster,
 } from '../opinion/rules';
 import type { DomainCluster, DomainOpinionResponse } from '../types';
@@ -26,6 +27,32 @@ function makeResponse(overrides: Partial<DomainOpinionResponse> = {}): DomainOpi
     ...overrides,
   };
 }
+
+describe('who sees an opinion', () => {
+  const sees = (
+    viewerId: string | null,
+    { published = true, visibility = 'Public' as DomainCluster['visibility'], hasAccess = false },
+  ) =>
+    canViewResponse(
+      { userId: 'author', published, cluster: makeCluster({ ownerUserId: 'author', visibility }) },
+      viewerId,
+      hasAccess,
+    );
+
+  it('is its author only, until it is published', () => {
+    expect(sees('author', { published: false })).toBe(true);
+    expect(sees('reader', { published: false, hasAccess: true })).toBe(false);
+    expect(sees(null, { published: false })).toBe(false);
+  });
+
+  it('follows the cluster afterwards', () => {
+    expect(sees(null, {})).toBe(true);
+    expect(sees('reader', { visibility: 'Shared' })).toBe(false);
+    expect(sees('reader', { visibility: 'Shared', hasAccess: true })).toBe(true);
+    expect(sees('reader', { visibility: 'Private', hasAccess: true })).toBe(false);
+    expect(sees('author', { visibility: 'Private' })).toBe(true);
+  });
+});
 
 describe('opinion rules', () => {
   it('lets verified users agree, but not with their own opinion', () => {

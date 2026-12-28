@@ -8,7 +8,7 @@ Draft revisions are PRIVATE to their owner:
 
 - A revision in `Draft` status is visible ONLY to its `createdByUserId` (the owner)
 - Any other user — including Admin, Senior, Moderator, and unauthenticated visitors — MUST be treated as if the draft does not exist (404 / `notFound()`)
-- Applies to all surfaces: every page that renders a revision, every API endpoint that returns one, and any list that would otherwise expose drafts of others
+- Applies to all surfaces: every page that renders a revision, every API endpoint that returns one, and any list that would otherwise expose drafts of others, the export included (`spec/local-workspace.md`)
 - `Pending`, `Approved`, `Rejected`, and `Obsolete` revisions are public (no owner gate at the view layer; role/status gates still apply to actions)
 
 ## Status-based

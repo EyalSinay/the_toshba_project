@@ -477,6 +477,15 @@ model Notification {
   @@index([entityType, entityId])
 }
 
+// ─── Dataset ─────────────────────────────────────────────
+
+/// Identifies this database, in its single row. The init migration writes it,
+/// so a database that is created anew has another id, and the workspaces that
+/// were synced with the old one download everything again.
+model Dataset {
+  id String @id
+}
+
 // ─── ExportChange ────────────────────────────────────────
 
 enum ExportEntityType {

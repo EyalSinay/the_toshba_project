@@ -290,6 +290,13 @@ CREATE TABLE "Notification" (
 );
 
 -- CreateTable
+CREATE TABLE "Dataset" (
+    "id" TEXT NOT NULL,
+
+    CONSTRAINT "Dataset_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "ExportChange" (
     "entityType" "ExportEntityType" NOT NULL,
     "entityId" TEXT NOT NULL,
@@ -585,6 +592,11 @@ CREATE INDEX "ArticleSnapshot_sagesSnapshot_gin"
 CREATE UNIQUE INDEX "ArticleRevision_active_per_user_per_article_unique"
   ON "ArticleRevision" ("articleId", "createdByUserId")
   WHERE "status" IN ('Draft', 'Pending') AND "articleId" IS NOT NULL;
+
+-- ── The id of this database ──────────────────────────────────────────
+-- The index allows a single row.
+CREATE UNIQUE INDEX "Dataset_single_row" ON "Dataset" ((TRUE));
+INSERT INTO "Dataset" ("id") VALUES (gen_random_uuid()::text);
 
 -- ── The export change log ────────────────────────────────────────────
 -- Prisma can't describe functions and triggers. They keep "ExportChange", which

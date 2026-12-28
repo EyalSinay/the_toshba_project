@@ -16,7 +16,7 @@ export function testDatabaseUrl(): string {
   return url;
 }
 
-/** Applies the migrations and empties every table. */
+/** Applies the migrations and empties every table but the ones they fill. */
 export async function prepareTestDatabase(): Promise<void> {
   const url = testDatabaseUrl();
   execFileSync(
@@ -33,7 +33,7 @@ export async function emptyTestDatabase(): Promise<void> {
   try {
     const { rows } = await client.query<{ tablename: string }>(
       `SELECT tablename FROM pg_tables
-       WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
+       WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'Dataset')`,
     );
     const tables = rows.map(({ tablename }) => `"${tablename}"`).join(', ');
     await client.query(`TRUNCATE ${tables} CASCADE`);

@@ -1,20 +1,14 @@
+import { canViewResponse } from '@/domain/opinion/rules';
 import { hasClusterAccess, type DbOpinionResponse } from '@/db/opinion-repository';
+import { toDomainCluster } from './_domain-cluster';
 
 export async function canViewOpinionResponse(
   response: Pick<DbOpinionResponse, 'cluster' | 'userId' | 'published'>,
-  viewerUserId: string | null,
+  viewerId: string | null,
 ): Promise<boolean> {
-  // Unpublished responses are visible only to the author.
-  if (!response.published) {
-    return viewerUserId !== null && viewerUserId === response.userId;
-  }
-
-  const { visibility, ownerUserId } = response.cluster;
-
-  if (visibility === 'Public') return true;
-  if (viewerUserId && ownerUserId === viewerUserId) return true;
-  if (visibility === 'Shared' && viewerUserId) {
-    return hasClusterAccess(response.cluster.id, viewerUserId);
-  }
-  return false;
+  const { userId, published } = response;
+  const cluster = toDomainCluster(response.cluster);
+  const mayBeShared = published && viewerId !== null && cluster.visibility === 'Shared';
+  const hasAccess = mayBeShared && (await hasClusterAccess(cluster.id, viewerId));
+  return canViewResponse({ userId, published, cluster }, viewerId, hasAccess);
 }

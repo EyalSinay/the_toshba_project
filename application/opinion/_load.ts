@@ -1,6 +1,6 @@
 import { conflict, forbidden, notFound } from '@/domain/errors';
 import { canEditCluster } from '@/domain/opinion/rules';
-import { assertAllowed, type ClusterVisibility, type DomainCluster } from '@/domain/types';
+import { assertAllowed } from '@/domain/types';
 import { findArticleById } from '@/db/article-repository';
 import {
   findClusterById,
@@ -8,19 +8,8 @@ import {
   type DbOpinionCluster,
   type DbOpinionResponse,
 } from '@/db/opinion-repository';
+import { toDomainCluster } from './_domain-cluster';
 import { canViewOpinionResponse } from './can-view-response';
-
-export function toDomainCluster(cluster: {
-  id: string;
-  ownerUserId: string;
-  visibility: string;
-}): DomainCluster {
-  return {
-    id: cluster.id,
-    ownerUserId: cluster.ownerUserId,
-    visibility: cluster.visibility as ClusterVisibility,
-  };
-}
 
 /** Loads a cluster its owner is about to change. */
 export async function loadOwnCluster(id: string, userId: string): Promise<DbOpinionCluster> {
