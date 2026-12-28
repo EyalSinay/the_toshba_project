@@ -129,6 +129,7 @@ If a file becomes large → split it
 | sages | `spec/sages.md` |
 | images (visibility, storage) | `spec/images.md` |
 | editor features, tables | `spec/editor.md` |
+| colors, fonts, shared components, icons, print | `spec/design.md` |
 | agreements, revision approval, editing rules, minor change flow | `spec/agreement-and-approval.md` |
 | opinions, clusters, responses | `spec/opinions.md` |
 | print lists | `spec/print-lists.md` |

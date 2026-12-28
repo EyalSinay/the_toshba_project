@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -228,7 +229,7 @@ function ClusterFilter({ clusters, hidden, onChange }: ClusterFilterProps) {
         <span>
           מקבצים: {shownCount === clusters.length ? 'הכול' : `${shownCount}/${clusters.length}`}
         </span>
-        <span aria-hidden>▾</span>
+        <ChevronDown className="size-4" />
       </button>
       {open && (
         <div className="card absolute z-10 mt-1 w-full p-2 shadow-lg">

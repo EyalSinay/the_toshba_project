@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -87,7 +88,7 @@ export function PrintListForm({
                       onClick={() => move(index, -1)}
                       disabled={index === 0}
                     >
-                      ↑
+                      <ArrowUp className="size-4" />
                     </button>
                     <button
                       type="button"
@@ -96,7 +97,7 @@ export function PrintListForm({
                       onClick={() => move(index, 1)}
                       disabled={index === articles.length - 1}
                     >
-                      ↓
+                      <ArrowDown className="size-4" />
                     </button>
                   </>
                 )}

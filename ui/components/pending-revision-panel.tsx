@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { listAgreementsByRevision } from '@/db/agreement-repository';
 import { findPendingRequestByRevision } from '@/db/minor-change-repository';
@@ -69,7 +70,12 @@ async function Agreements({ revision, viewer }: PanelProps) {
             }}
           />
         )}
-        {hasAgreed && <p className="text-sm text-green-800">הסכמת לגרסה הזאת ✓</p>}
+        {hasAgreed && (
+          <p className="inline-flex items-center gap-1 text-sm text-green-800">
+            <Check className="size-4" />
+            הסכמת לגרסה הזאת
+          </p>
+        )}
         {isOwner && <p className="text-sm text-gray-600">לא ניתן להסכים לגרסה שלך</p>}
       </div>
       <AgreementNames agreements={agreements} />

@@ -10,6 +10,7 @@ import {
   type Snapshot,
   type SourceEntry,
 } from '@/domain/content/snapshot';
+import { RemoveButton } from '@/ui/components/remove-button';
 import { SourceTooltip } from './source-tooltip';
 
 /** Removes an entry both from the text and from the lists. */
@@ -152,16 +153,7 @@ function EntryList({ title, className, entries, onRemove }: EntryListProps) {
               {label ?? name}
               {isAbstract && <span className="text-xs text-gray-600"> [רקע]</span>}
             </span>
-            {onRemove && (
-              <button
-                type="button"
-                className="shrink-0 px-1 text-gray-600 hover:text-red-700"
-                aria-label={`הסרת ${name}`}
-                onClick={() => onRemove(id)}
-              >
-                ×
-              </button>
-            )}
+            {onRemove && <RemoveButton name={name} onClick={() => onRemove(id)} />}
           </li>
         ))}
       </ul>
