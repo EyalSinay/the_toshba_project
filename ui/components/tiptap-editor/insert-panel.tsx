@@ -1,5 +1,6 @@
 'use client';
 
+import { X } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { useDismiss } from '@/ui/hooks/use-dismiss';
 
@@ -30,7 +31,7 @@ export function InsertPanel({ title, onClose, className = 'w-72', children }: In
           aria-label="סגירה"
           className="px-1 text-gray-600 hover:text-gray-900"
         >
-          ×
+          <X className="size-4" />
         </button>
       </div>
       {children}

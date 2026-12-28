@@ -7,6 +7,7 @@ import type { ClusterVisibility } from '@/domain/types';
 import { api } from '@/ui/lib/api';
 import { ErrorText } from './error-text';
 import type { Cluster } from './opinion-cluster-controls';
+import { RemoveButton } from './remove-button';
 import { UserPicker } from './user-picker';
 
 export interface ClusterFields {
@@ -120,15 +121,11 @@ export function ClusterForm({
                 key={id}
                 className="rounded-full border border-gray-300 bg-white px-3 py-1 text-sm"
               >
-                {name}
-                <button
-                  type="button"
-                  className="ms-2 text-gray-600 hover:text-red-700"
-                  aria-label={`הסרת ${name}`}
+                {name}{' '}
+                <RemoveButton
+                  name={name}
                   onClick={() => setEditedUsers(users.filter((user) => user.id !== id))}
-                >
-                  ×
-                </button>
+                />
               </li>
             ))}
           </ul>

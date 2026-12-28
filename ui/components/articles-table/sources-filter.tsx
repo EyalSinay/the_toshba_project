@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { TagRef } from '@/domain/articles-list/view-config';
 import { normalizeHebrewPunctuation } from '@/lib/hebrew-punctuation';
 import { ErrorText } from '@/ui/components/error-text';
+import { RemoveButton } from '@/ui/components/remove-button';
 import { useSources } from '@/ui/hooks/use-sources';
 import { api } from '@/ui/lib/api';
 import { searchSources } from '@/ui/lib/search-sources';
@@ -109,15 +110,11 @@ function SourceSection({ selected, onChange }: SectionProps<TagRef>) {
         <ul className="flex flex-wrap gap-1">
           {selected.map(({ id, text }) => (
             <li key={id} className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
-              {text}
-              <button
-                type="button"
-                className="ms-1 hover:text-red-700"
-                aria-label={`הסרת ${text}`}
+              {text}{' '}
+              <RemoveButton
+                name={text}
                 onClick={() => onChange(selected.filter((other) => other.id !== id))}
-              >
-                ×
-              </button>
+              />
             </li>
           ))}
         </ul>

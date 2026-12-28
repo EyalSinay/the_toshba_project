@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { listAgreementsByResponse } from '@/db/opinion-agreement-repository';
 import type { DbOpinionResponse } from '@/db/opinion-repository';
 import { agreementCountLabel } from '@/domain/labels';
@@ -37,7 +38,10 @@ export async function OpinionAgreements({ response, viewer }: OpinionAgreementsP
         )}
         {hasAgreed && (
           <>
-            <p className="text-sm text-green-800">הסכמת לדעה הזאת ✓</p>
+            <p className="inline-flex items-center gap-1 text-sm text-green-800">
+              <Check className="size-4" />
+              הסכמת לדעה הזאת
+            </p>
             <ActionButton label="ביטול ההסכמה" request={{ url, method: 'DELETE' }} />
           </>
         )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Image as ImageIcon } from 'lucide-react';
 import { useRef } from 'react';
 import type { Editor } from '@tiptap/core';
 import { insertImage } from '@/ui/extensions/image-node';
@@ -42,6 +43,7 @@ export function ImageUploadButton({ editor, revisionId }: ImageUploadButtonProps
         onClick={() => inputRef.current?.click()}
         disabled={pending}
       >
+        <ImageIcon className="size-4" />
         {pending ? 'מעלה…' : 'תמונה'}
       </ToolbarButton>
       <input

@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown, ChevronsUpDown, ChevronUp } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { ArticlesViewConfig, SortCol } from '@/domain/articles-list/view-config';
 import { useDismiss } from '@/ui/hooks/use-dismiss';
@@ -75,6 +76,8 @@ export function ArticlesTableHeader({ config, onChange }: ArticlesTableHeaderPro
   );
 }
 
+const SORT_ICONS = { asc: ChevronUp, desc: ChevronDown };
+
 interface ColumnProps {
   label: string;
   hint?: string;
@@ -86,14 +89,18 @@ interface ColumnProps {
 }
 
 function Column({ label, hint, dir, onSort, filter, filterCount = 0 }: ColumnProps) {
+  const SortIcon = dir ? SORT_ICONS[dir] : ChevronsUpDown;
   return (
     <th scope="col" aria-sort={dir ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
       <div className="flex items-center gap-2 whitespace-nowrap">
-        <button type="button" className="hover:text-gray-900" title={hint} onClick={onSort}>
-          {label}{' '}
-          <span aria-hidden className={dir ? '' : 'text-gray-400'}>
-            {dir ? (dir === 'asc' ? '▲' : '▼') : '↕'}
-          </span>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 hover:text-gray-900"
+          title={hint}
+          onClick={onSort}
+        >
+          {label}
+          <SortIcon className={`size-3.5 ${dir ? '' : 'text-gray-400'}`} />
         </button>
         {filter && (
           <FilterPopover label={label} count={filterCount}>
