@@ -86,11 +86,11 @@ describe('revision approval', () => {
 
   describe('shouldAutoApprove', () => {
     it('returns true at threshold', () => {
-      expect(shouldAutoApprove(35)).toBe(true);
+      expect(shouldAutoApprove(2)).toBe(true);
     });
 
     it('returns false below threshold', () => {
-      expect(shouldAutoApprove(34)).toBe(false);
+      expect(shouldAutoApprove(1)).toBe(false);
     });
   });
 

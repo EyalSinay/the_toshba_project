@@ -123,7 +123,7 @@ test('a minor change is reviewed and keeps the agreements', async ({ page, brows
 
   await page.goto(`/revisions/${revisionId}`);
   await expect(page.getByText('הנוסח הראשון המתוקן')).toBeVisible();
-  await expect(page.getByText('1 מתוך 35 הסכמות')).toBeVisible();
+  await expect(page.getByText('1 מתוך 2 הסכמות')).toBeVisible();
 });
 
 test('agreeing to a text that has changed since is refused', async ({ page, browser }) => {
