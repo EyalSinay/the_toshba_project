@@ -145,19 +145,15 @@ export async function deleteCluster(id: string): Promise<void> {
 
 // ─── Access Operations ──────────────────────────────────
 
-export async function addClusterAccess(
-  clusterId: string,
-  userId: string,
-): Promise<DbClusterAccess> {
-  return db().opinionClusterAccess.create({
-    data: { clusterId, userId },
-    select: ACCESS_SELECT,
+export async function addClusterAccess(clusterId: string, userIds: string[]): Promise<void> {
+  await db().opinionClusterAccess.createMany({
+    data: userIds.map((userId) => ({ clusterId, userId })),
   });
 }
 
-export async function removeClusterAccess(clusterId: string, userId: string): Promise<void> {
+export async function removeClusterAccess(clusterId: string, userIds: string[]): Promise<void> {
   await db().opinionClusterAccess.deleteMany({
-    where: { clusterId, userId },
+    where: { clusterId, userId: { in: userIds } },
   });
 }
 

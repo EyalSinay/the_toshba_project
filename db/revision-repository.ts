@@ -223,13 +223,18 @@ export async function findActiveRevisionByArticleAndUser(
   });
 }
 
-export async function listDraftRevisionsByArticle(articleId: string): Promise<DbRevision[]> {
-  const rows = await db().articleRevision.findMany({
-    where: { articleId, status: 'Draft' },
-    select: REVISION_SELECT,
-    orderBy: { createdAt: 'desc' },
+/** Moves the article's other revisions from one status to another, and returns them. */
+export async function changeStatusOfOtherRevisions(data: {
+  articleId: string;
+  exceptRevisionId: string;
+  from: RevisionStatus;
+  to: RevisionStatus;
+}): Promise<Array<{ id: string; createdByUserId: string }>> {
+  return db().articleRevision.updateManyAndReturn({
+    where: { articleId: data.articleId, status: data.from, id: { not: data.exceptRevisionId } },
+    data: { status: data.to },
+    select: { id: true, createdByUserId: true },
   });
-  return rows.map(toDbRevision);
 }
 
 export interface RevisionStatusInfo {

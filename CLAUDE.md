@@ -176,6 +176,7 @@ If a file becomes large → split it
 # ⚡ Non-Functional Requirements
 
 - performance is important
+- keep the number of awaited calls in one action to the minimum. Never await a query for each item of a list: write or read them all in one query
 - prefer SSR where applicable
 - expected scale target: up to ~100,000 users
 
@@ -207,6 +208,7 @@ Rules:
 - Use migrations only
 - Avoid destructive changes
 - Prefer additive updates
+- Until the app is launched there is one migration, `20261228150000_init`. A schema change edits it in place, and an existing local database gets the same change by hand. From the launch on, add a migration for each change
 
 ---
 

@@ -6,17 +6,16 @@ import {
   listSlugsStartingWith,
   updateArticleCurrentRevision,
 } from '@/db/article-repository';
-import { createAuditLog } from '@/db/audit-log-repository';
+import { createAuditLog, createAuditLogs } from '@/db/audit-log-repository';
 import { lockSlugGeneration } from '@/db/locks';
-import { createNotification } from '@/db/notification-repository';
+import { rejectPendingRequestsOfRevisions } from '@/db/minor-change-repository';
+import { createNotification, createNotifications } from '@/db/notification-repository';
 import {
+  changeStatusOfOtherRevisions,
   linkRevisionToArticle,
-  listDraftRevisionsByArticle,
-  listPendingRevisionsByArticle,
   updateRevisionStatus,
   type DbRevision,
 } from '@/db/revision-repository';
-import { closePendingMinorChange } from './_close-pending-minor-change';
 
 export interface PerformApprovalInput {
   /** Must be Pending, and locked by the caller's transaction. */
@@ -36,26 +35,28 @@ export async function performApproval(input: PerformApprovalInput): Promise<void
 
   await updateRevisionStatus(revision.id, 'Approved');
   // An approved revision is immutable, so its open minor change can't be applied.
-  await closePendingMinorChange(revision.id);
+  await rejectPendingRequestsOfRevisions([revision.id]);
 
   const articleId = await publishToArticle(revision);
 
   if (getCompetingRevisionPolicy(isMinorChange) === 'reject') {
     await closeCompetingRevisions({
-      competing: await listPendingRevisionsByArticle(articleId),
+      articleId,
       approvedRevisionId: revision.id,
       actingUserId,
-      status: 'Rejected',
+      from: 'Pending',
+      to: 'Rejected',
       auditAction: 'REVISION_AUTO_REJECTED',
       notificationType: 'REVISION_REJECTED',
       message: 'הגרסה שלך נדחתה כיוון שגרסה מתחרה אושרה',
     });
   }
   await closeCompetingRevisions({
-    competing: await listDraftRevisionsByArticle(articleId),
+    articleId,
     approvedRevisionId: revision.id,
     actingUserId,
-    status: 'Obsolete',
+    from: 'Draft',
+    to: 'Obsolete',
     auditAction: 'REVISION_OBSOLETED',
     notificationType: 'REVISION_OBSOLETED',
     message: 'הטיוטה שלך הפכה למיושנת כיוון שגרסה מתחרה אושרה',
@@ -112,34 +113,41 @@ async function publishToArticle(revision: DbRevision): Promise<string> {
 }
 
 async function closeCompetingRevisions(input: {
-  competing: DbRevision[];
+  articleId: string;
   approvedRevisionId: string;
   actingUserId: string;
-  status: 'Rejected' | 'Obsolete';
+  from: 'Pending' | 'Draft';
+  to: 'Rejected' | 'Obsolete';
   auditAction: string;
   notificationType: string;
   message: string;
 }): Promise<void> {
-  for (const competitor of input.competing) {
-    if (competitor.id === input.approvedRevisionId) continue;
-    await updateRevisionStatus(competitor.id, input.status);
-    await closePendingMinorChange(competitor.id);
-    await createAuditLog({
+  const { articleId, approvedRevisionId, from, to } = input;
+  const closed = await changeStatusOfOtherRevisions({
+    articleId,
+    exceptRevisionId: approvedRevisionId,
+    from,
+    to,
+  });
+  if (closed.length === 0) return;
+
+  if (from === 'Pending') await rejectPendingRequestsOfRevisions(closed.map(({ id }) => id));
+  await createAuditLogs(
+    closed.map(({ id }) => ({
       action: input.auditAction,
       entityType: 'ArticleRevision',
-      entityId: competitor.id,
+      entityId: id,
       userId: input.actingUserId,
-      metadata: {
-        reason: 'competing_revision_approved',
-        approvedRevisionId: input.approvedRevisionId,
-      },
-    });
-    await createNotification({
-      userId: competitor.createdByUserId,
+      metadata: { reason: 'competing_revision_approved', approvedRevisionId },
+    })),
+  );
+  await createNotifications(
+    closed.map(({ id, createdByUserId }) => ({
+      userId: createdByUserId,
       type: input.notificationType,
       entityType: 'ArticleRevision',
-      entityId: competitor.id,
+      entityId: id,
       message: input.message,
-    });
-  }
+    })),
+  );
 }

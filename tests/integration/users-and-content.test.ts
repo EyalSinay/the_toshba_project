@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createOpinionResponse } from '@/application/opinion/create-response';
 import { canViewOpinionResponse } from '@/application/opinion/can-view-response';
+import { updateOpinionCluster } from '@/application/opinion/update-cluster';
 import { updateOpinionResponse } from '@/application/opinion/update-response';
 import { createRevision } from '@/application/revision/create-revision';
 import { updateRevision } from '@/application/revision/update-revision';
@@ -98,6 +99,26 @@ describe('opinions', () => {
     await db().opinionClusterAccess.create({ data: { clusterId, userId: reader.id } });
     expect(await isVisible(reader.id)).toBe(true);
     expect(await isVisible(null)).toBe(false);
+  });
+
+  it('notify only the users who were added to the access list', async () => {
+    const author = await createUser();
+    const users = [await createUser(), await createUser(), await createUser()];
+    const [kept, dropped, added] = users.map(({ id }) => id);
+    const { articleId } = await createPublished(await createUser());
+    const { clusterId } = await createOpinionResponse({ user: author, articleId });
+    const share = (accessUserIds: string[]) =>
+      updateOpinionCluster({ user: author, clusterId, accessUserIds });
+
+    await share([kept, dropped]);
+    await share([kept, added, author.id]);
+
+    const access = await db().opinionClusterAccess.findMany({ where: { clusterId } });
+    expect(access.map(({ userId }) => userId).sort()).toEqual([kept, added].sort());
+    const notified = await db().notification.findMany({
+      where: { type: 'CLUSTER_SHARED', entityId: clusterId },
+    });
+    expect(notified.map(({ userId }) => userId).sort()).toEqual([kept, dropped, added].sort());
   });
 
   it('open one default cluster for two first responses', async () => {

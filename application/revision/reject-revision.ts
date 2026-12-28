@@ -4,8 +4,8 @@ import { createAuditLog } from '@/db/audit-log-repository';
 import { lockRevisionAndArticle } from '@/db/locks';
 import { createNotification } from '@/db/notification-repository';
 import { withTransaction } from '@/db/prisma';
+import { rejectPendingRequestsOfRevisions } from '@/db/minor-change-repository';
 import { updateRevisionStatus } from '@/db/revision-repository';
-import { closePendingMinorChange } from './_close-pending-minor-change';
 import { assertRevisionVisible, loadRevision, toDomainRevision } from './_load-revision';
 
 export interface RejectRevisionInput {
@@ -26,7 +26,8 @@ export async function rejectRevision({
     assertAllowed(canRejectRevision(user, toDomainRevision(revision), note));
 
     await updateRevisionStatus(revisionId, 'Rejected');
-    await closePendingMinorChange(revisionId);
+    // Once the revision is no longer Pending, its open minor change can't be applied.
+    await rejectPendingRequestsOfRevisions([revisionId]);
     await createAuditLog({
       action: 'REVISION_REJECTED',
       entityType: 'ArticleRevision',
