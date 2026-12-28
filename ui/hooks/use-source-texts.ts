@@ -2,12 +2,12 @@
 
 import { useMemo } from 'react';
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
+import type { Source } from '@/domain/source/catalog';
 import { splitToWords } from '@/lib/word-range';
 import { api } from '@/ui/lib/api';
-import type { SourceItem } from './use-sources';
 
 export interface SourceText {
-  source: SourceItem;
+  source: Source;
   /** Null until the text arrives. */
   words: string[] | null;
   failed: boolean;
@@ -18,7 +18,7 @@ function combine(results: Array<UseQueryResult<string[]>>) {
 }
 
 /** Loads the text of each source, once per visit, split to words. */
-export function useSourceTexts(sources: SourceItem[]): SourceText[] {
+export function useSourceTexts(sources: Source[]): SourceText[] {
   const results = useQueries({
     queries: sources.map(({ path }) => ({
       queryKey: ['source-text', path],

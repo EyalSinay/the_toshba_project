@@ -83,8 +83,8 @@ export function DocumentEditor({
         <div className="alert alert-error mb-3 flex items-center gap-3">
           <ErrorText>
             {revisionId
-              ? 'רשימת המקורות לא נטענה, ולכן השינויים לא יישמרו.'
-              : 'רשימת המקורות לא נטענה, ולכן לא ניתן לצטט מקורות.'}
+              ? 'פרטי המקורות המצוטטים לא נטענו, ולכן השינויים לא יישמרו.'
+              : 'פרטי המקורות המצוטטים לא נטענו, ולכן חלקם חסרים ברשימה.'}
           </ErrorText>
           <button type="button" className="link" onClick={() => void document.reloadSources()}>
             ניסיון נוסף

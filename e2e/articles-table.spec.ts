@@ -7,6 +7,15 @@ test('anyone can read the list of articles', async ({ page }) => {
   await expect(page.getByLabel('תצוגה')).toBeHidden();
 });
 
+test('the table is filtered by a source that is searched for', async ({ page }) => {
+  await page.goto('/articles');
+  await page.getByRole('button', { name: 'סינון מקורות' }).click();
+  await page.getByLabel('חיפוש מקור').fill("בראשית א':ג");
+  await page.getByRole('button', { name: 'בראשית א׳:ג׳', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'הסרת בראשית א׳:ג׳' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'סינון מקורות, 1 נבחרו' })).toBeVisible();
+});
+
 test('a view can be saved, comes back after a reload, and can be deleted', async ({ page }) => {
   const viewName = `התצוגה שלי ${Date.now()}`;
   await login(page, USERS.reader);

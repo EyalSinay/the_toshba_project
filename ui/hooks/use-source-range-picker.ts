@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import type { CitationRange } from '@/domain/content/citation';
-import { sourcesInRange, type SourceItem } from './use-sources';
+import type { Source } from '@/domain/source/catalog';
+import { useSourceRange } from './use-sources';
 
 /** Whether a range that starts at `start` can end at `source`. */
-export function canEndRange(start: SourceItem, source: SourceItem): boolean {
+export function canEndRange(start: Source, source: Source): boolean {
   return source.bookIndex === start.bookIndex && source.sourceIndex >= start.sourceIndex;
 }
 
@@ -15,24 +16,24 @@ export function canEndRange(start: SourceItem, source: SourceItem): boolean {
  * - A source that can't be the end becomes the new start.
  * - Once there is an end, the next pick starts over.
  */
-export function useSourceRangePicker(sources: SourceItem[]) {
-  const [start, setStart] = useState<SourceItem | null>(null);
-  const [end, setEnd] = useState<SourceItem | null>(null);
+export function useSourceRangePicker() {
+  const [start, setStart] = useState<Source | null>(null);
+  const [end, setEnd] = useState<Source | null>(null);
   const [range, setRange] = useState<CitationRange | null>(null);
 
-  const picked = useMemo(
-    () =>
-      start
-        ? sourcesInRange(sources, {
-            bookIndex: start.bookIndex,
-            startSourceIndex: start.sourceIndex,
-            endSourceIndex: (end ?? start).sourceIndex,
-          })
-        : [],
-    [sources, start, end],
+  const between = useSourceRange(
+    start &&
+      end && {
+        bookIndex: start.bookIndex,
+        startSourceIndex: start.sourceIndex,
+        endSourceIndex: end.sourceIndex,
+      },
   );
+  // One source is already here; only a longer range has to be loaded.
+  const single = useMemo(() => (start ? [start] : []), [start]);
+  const picked = end ? between.sources : single;
 
-  function pick(source: SourceItem) {
+  function pick(source: Source) {
     setRange(null);
     if (start && !end && source.id !== start.id && canEndRange(start, source)) {
       setEnd(source);
@@ -48,5 +49,5 @@ export function useSourceRangePicker(sources: SourceItem[]) {
     setRange(null);
   }
 
-  return { start, end, picked, pick, reset, range, setRange };
+  return { start, end, picked, pickedFailed: between.isError, pick, reset, range, setRange };
 }

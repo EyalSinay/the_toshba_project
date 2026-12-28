@@ -9,13 +9,14 @@ import {
   snapshotOfContent,
   type Snapshot,
 } from '@/domain/content/snapshot';
+import type { Source } from '@/domain/source/catalog';
 import { documentExtensions, toDocument } from '@/ui/extensions/document';
 import { KeyboardTriggersExtension } from '@/ui/extensions/keyboard-triggers';
 import { removeReferenceMarks } from '@/ui/extensions/reference-mark';
 import { removeSageMarks } from '@/ui/extensions/sage-mark';
 import { removeCitations } from '@/ui/extensions/source-citation';
 import { removeTopicMarks } from '@/ui/extensions/topic-mark';
-import { useSources } from './use-sources';
+import { useCitedSources } from './use-sources';
 
 const extensions = [...documentExtensions, KeyboardTriggersExtension];
 
@@ -28,6 +29,8 @@ const REMOVE_FROM_TEXT = {
 
 interface DocumentEditorOptions {
   initialContent: ContentNode;
+  /** The sources that `initialContent` cites. */
+  initialSources: Source[];
   /** Entries that are attached to the document without being in its text. */
   initialAttached?: Snapshot;
   /** Called after the user changes the text or the attached entries. */
@@ -39,12 +42,13 @@ export type DocumentEditorState = ReturnType<typeof useDocumentEditor>;
 /** A rich-text document together with everything it mentions. */
 export function useDocumentEditor({
   initialContent,
+  initialSources,
   initialAttached = EMPTY_SNAPSHOT,
   onChange,
 }: DocumentEditorOptions) {
   const [content, setContent] = useState(initialContent);
   const [attached, setAttached] = useState(initialAttached);
-  const { byId: sourcesById, isReady, isError, refetch } = useSources();
+  const { byId: sourcesById, isReady, isError, reload } = useCitedSources(content, initialSources);
 
   const editor = useEditor({
     extensions,
@@ -89,10 +93,10 @@ export function useDocumentEditor({
     editor,
     content,
     snapshot,
-    /** False until the catalog loads: without it the snapshot lacks the cited sources. */
+    /** False while a cited source is loading: the snapshot lacks it until then. */
     isSnapshotComplete: isReady,
     sourcesFailed: isError,
-    reloadSources: refetch,
+    reloadSources: reload,
     attach,
     remove,
   };

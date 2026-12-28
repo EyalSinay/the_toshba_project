@@ -1,9 +1,10 @@
-import { splitSnapshot } from '@/domain/content/snapshot';
+import { citedSourceIds, splitSnapshot } from '@/domain/content/snapshot';
 import { canManageMinorChangeRequest } from '@/domain/minor-change/rules';
 import type { EditorMode } from '@/lib/revision-paths';
 import type { DomainUser } from '@/domain/types';
 import { findPendingRequestByRevision } from '@/db/minor-change-repository';
 import { findRevisionById } from '@/db/revision-repository';
+import { findSourcesByIds } from '@/db/source-repository';
 import { toDomainRevision } from './_load-revision';
 
 export type EditorData = NonNullable<Awaited<ReturnType<typeof loadEditorData>>>;
@@ -39,6 +40,8 @@ export async function loadEditorData(revisionId: string, viewer: DomainUser, mod
     isAuthor: isOwner,
     title: request?.title ?? revision.title,
     content,
+    /** The sources that the text cites. */
+    sources: await findSourcesByIds(citedSourceIds(content)),
     /** Entries that are attached to the revision without being in its text. */
     attached: splitSnapshot(snapshot, content).abstract,
     minorChange: request && { id: request.id, message: request.message ?? '' },

@@ -5,7 +5,7 @@ import { apiSuccess } from '@/lib/api-error';
 import { parseQueryParam, route } from '@/lib/api-handler';
 import { parsePaginationParams, toPaginated } from '@/lib/pagination';
 import { searchParam } from '@/lib/request-schemas';
-import { getCachedSources } from '@/lib/sources-cache';
+import { getSourceCatalog } from '@/lib/sources-cache';
 
 const TABLE_PARAMS = [
   'sort',
@@ -30,10 +30,11 @@ function parseList(url: URL, name: string): string[] | undefined {
 /** Unknown ids match nothing: a saved view may still name a deleted source. */
 async function resolveSourceRefs(ids: string[] | undefined) {
   if (!ids) return undefined;
-  const wanted = new Set(ids);
-  return (await getCachedSources())
-    .filter((source) => wanted.has(source.id))
-    .map(({ bookIndex, sourceIndex }) => ({ bookIndex, sourceIndex }));
+  const { byId } = await getSourceCatalog();
+  return ids.flatMap((id) => {
+    const source = byId.get(id);
+    return source ? [{ bookIndex: source.bookIndex, sourceIndex: source.sourceIndex }] : [];
+  });
 }
 
 export const GET = route(async ({ request }) => {

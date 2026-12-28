@@ -1,24 +1,17 @@
 import { listDistinctBooks, listSources } from '@/db/source-repository';
+import { createSourceCatalog } from '@/domain/source/catalog';
 import { createMemoryCache } from './memory-cache';
 
 // Kept in memory rather than in Next's data cache: the serialized sources table
-// is about 10MB, above that cache's 2MB limit per entry.
-const sources = createMemoryCache(listSources);
+// is about 14MB, above that cache's 2MB limit per entry.
+const catalog = createMemoryCache(async () => createSourceCatalog(await listSources()));
 const books = createMemoryCache(listDistinctBooks);
-const sourcePaths = createMemoryCache(
-  async () => new Set((await sources.get()).map((source) => source.path)),
-);
 
-export const getCachedSources = sources.get;
+export const getSourceCatalog = catalog.get;
 export const getCachedBooks = books.get;
 
-export async function isKnownSourcePath(path: string): Promise<boolean> {
-  return (await sourcePaths.get()).has(path);
-}
-
-/** Books and paths derive from the sources, so everything is cleared together. */
+/** The books derive from the sources, so both are cleared together. */
 export function invalidateSourcesCache(): void {
-  sources.invalidate();
+  catalog.invalidate();
   books.invalidate();
-  sourcePaths.invalidate();
 }

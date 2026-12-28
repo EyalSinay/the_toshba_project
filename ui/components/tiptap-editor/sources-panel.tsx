@@ -1,13 +1,12 @@
 'use client';
 
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import type { CitationRange } from '@/domain/content/citation';
 import { sourceEntry, type SourceEntry } from '@/domain/content/snapshot';
 import { ErrorText } from '@/ui/components/error-text';
 import { optionId, useListNavigation } from '@/ui/hooks/use-list-navigation';
 import { canEndRange, useSourceRangePicker } from '@/ui/hooks/use-source-range-picker';
-import { useSources } from '@/ui/hooks/use-sources';
-import { searchSources } from '@/ui/lib/search-sources';
+import { useRememberSources, useSourceSearch } from '@/ui/hooks/use-sources';
 import { InsertPanel } from './insert-panel';
 import { MissingSourceForm } from './missing-source-form';
 import { SourceRangeViewer } from './source-range-viewer';
@@ -22,12 +21,12 @@ interface SourcesPanelProps {
 
 /** Cites a range of words from the catalog, or a source missing from it. */
 export function SourcesPanel({ onInsert, onInsertMissing, onAttach, onClose }: SourcesPanelProps) {
-  const { sources, byId, isReady, isError } = useSources();
   const listId = useId();
   const [input, setInput] = useState('');
   const [describingMissing, setDescribingMissing] = useState(false);
-  const { start, end, picked, pick, reset, range, setRange } = useSourceRangePicker(sources);
-  const matches = useMemo(() => searchSources(sources, input), [sources, input]);
+  const { results: matches, searching, failed } = useSourceSearch(input, { browse: true });
+  const { start, end, picked, pickedFailed, pick, reset, range, setRange } = useSourceRangePicker();
+  const rememberSources = useRememberSources();
   const { activeItem, setActiveId, handleArrows } = useListNavigation(matches);
 
   if (describingMissing) {
@@ -46,14 +45,15 @@ export function SourcesPanel({ onInsert, onInsertMissing, onAttach, onClose }: S
 
   function insert() {
     if (!range) return;
+    rememberSources(picked);
     onInsert(range);
     onClose();
   }
 
   function attach() {
-    const first = range && byId.get(range.startSourceId);
-    const last = range && byId.get(range.endSourceId);
-    if (!first || !last) return;
+    const first = picked.find(({ id }) => id === range?.startSourceId);
+    const last = picked.find(({ id }) => id === range?.endSourceId);
+    if (!range || !first || !last) return;
     onAttach?.(sourceEntry(range, first, last));
     onClose();
   }
@@ -80,7 +80,8 @@ export function SourcesPanel({ onInsert, onInsertMissing, onAttach, onClose }: S
               if (handleArrows(event)) return;
               if (event.key !== 'Enter') return;
               event.preventDefault();
-              if (activeItem) pick(activeItem);
+              // While results are on their way, Enter would pick from an outdated list.
+              if (activeItem && !searching) pick(activeItem);
             }}
           />
           <p role="status" className="my-2 text-xs text-gray-600">
@@ -111,14 +112,21 @@ export function SourcesPanel({ onInsert, onInsertMissing, onAttach, onClose }: S
               </li>
             ))}
           </ul>
-          {isError && <ErrorText>רשימת המקורות לא נטענה</ErrorText>}
-          {!isReady && !isError && <p className="text-sm text-gray-600">טוען מקורות…</p>}
-          {isReady && matches.length === 0 && (
+          {failed && <ErrorText>רשימת המקורות לא נטענה</ErrorText>}
+          {searching && matches.length === 0 && (
+            <p className="text-sm text-gray-600">טוען מקורות…</p>
+          )}
+          {!searching && !failed && matches.length === 0 && (
             <p className="text-sm text-gray-600">לא נמצאו מקורות</p>
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <SourceRangeViewer sources={picked} range={range} onRangeChange={setRange} />
+          <SourceRangeViewer
+            sources={picked}
+            emptyText={getEmptyText({ hasPicked: start !== null, failed: pickedFailed })}
+            range={range}
+            onRangeChange={setRange}
+          />
         </div>
       </div>
 
@@ -155,6 +163,11 @@ export function SourcesPanel({ onInsert, onInsertMissing, onAttach, onClose }: S
       </div>
     </InsertPanel>
   );
+}
+
+function getEmptyText({ hasPicked, failed }: { hasPicked: boolean; failed: boolean }): string {
+  if (failed) return 'המקורות לא נטענו';
+  return hasPicked ? 'טוען…' : 'הטקסט יופיע כאן אחרי בחירת מקור.';
 }
 
 function RangeEndBadge({ children }: { children: string }) {

@@ -1,16 +1,5 @@
+import type { Source } from '@/domain/source/catalog';
 import { db } from './prisma';
-
-export interface DbSource {
-  id: string;
-  book: string;
-  label: string;
-  path: string;
-  // Identical across every Source in the same book; first level of the
-  // (bookIndex, sourceIndex) composite ordering used everywhere.
-  bookIndex: number;
-  // 0-based position of this Source within its book.
-  sourceIndex: number;
-}
 
 export interface CreateSourceInput {
   id?: string;
@@ -30,7 +19,7 @@ const SOURCE_SELECT = {
   sourceIndex: true,
 } as const;
 
-export async function listSources(): Promise<DbSource[]> {
+export async function listSources(): Promise<Source[]> {
   return db().source.findMany({
     select: SOURCE_SELECT,
     orderBy: [{ bookIndex: 'asc' }, { sourceIndex: 'asc' }],
@@ -46,7 +35,7 @@ export async function listDistinctBooks(): Promise<string[]> {
   return rows.map((r) => r.book);
 }
 
-export async function findSourcesByIds(ids: string[]): Promise<DbSource[]> {
+export async function findSourcesByIds(ids: string[]): Promise<Source[]> {
   if (ids.length === 0) return [];
   return db().source.findMany({
     where: { id: { in: ids } },

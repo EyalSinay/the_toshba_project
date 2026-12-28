@@ -48,6 +48,8 @@ test('an article goes from a draft to a published text', async ({ page, browser 
   await page.reload();
   await expect(page.getByLabel('כותרת', { exact: true })).toHaveValue(title);
   await expect(text.getByText('[2]')).toBeVisible();
+  await text.getByText('[1]').hover();
+  await expect(page.getByRole('tooltip')).toContainText('בראשית ברא');
 
   const revisionPath = new URL(page.url()).pathname.replace('/edit', '');
   const reader = await openAs(browser, USERS.reader);
