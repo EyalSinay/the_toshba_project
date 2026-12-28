@@ -1,7 +1,6 @@
 import NextAuth from 'next-auth';
-import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
-import { signInWithGoogle, verifyCredentials } from '@/application/user/sign-in';
+import { signInWithGoogle } from '@/application/user/sign-in';
 import { findUserByGoogleId } from '@/db/user-repository';
 
 declare module 'next-auth' {
@@ -28,39 +27,33 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: '/login',
     error: '/login',
   },
-  providers: [
-    Credentials({
-      name: 'credentials',
-      credentials: {
-        email: { label: 'Email', type: 'email' },
-        password: { label: 'Password', type: 'password' },
-      },
-      authorize: ({ email, password }) => verifyCredentials(email, password),
-    }),
-    Google,
-  ],
+  providers: [Google],
   callbacks: {
     async signIn({ account, profile }) {
-      if (account?.provider !== 'google') return true;
-      return signInWithGoogle({
-        googleId: account.providerAccountId,
-        email: profile?.email,
-        emailVerified: profile?.email_verified === true,
-        name: profile?.name,
-      });
+      if (account?.provider !== 'google') return false;
+      return signInWithGoogle(
+        {
+          googleId: account.providerAccountId,
+          email: profile?.email,
+          emailVerified: profile?.email_verified === true,
+          name: profile?.name,
+        },
+        process.env.ADMIN_EMAIL,
+      );
     },
 
     // `account` is present only on the request that signs the user in.
-    async jwt({ token, user, account }) {
+    async jwt({ token, account }) {
       if (!account) return token;
-      token.provider = account.provider;
-      const signedIn =
-        account.provider === 'google' ? await findUserByGoogleId(account.providerAccountId) : user;
-      if (!signedIn?.id) return null;
-      token.id = signedIn.id;
-      token.email = signedIn.email;
-      token.name = signedIn.name;
-      return token;
+      const user = await findUserByGoogleId(account.providerAccountId);
+      if (!user) return null;
+      return {
+        ...token,
+        provider: account.provider,
+        id: user.id,
+        email: user.email,
+        name: user.name,
+      };
     },
 
     async session({ session, token }) {

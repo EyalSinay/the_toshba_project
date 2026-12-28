@@ -41,6 +41,16 @@ export async function lockImage(id: string): Promise<void> {
   await db().$queryRaw`SELECT 1 FROM "Image" WHERE "id" = ${id} FOR NO KEY UPDATE`;
 }
 
+/** Two sign-ins of one new user must not both create the account. */
+export async function lockGoogleSignIn(googleId: string): Promise<void> {
+  await db().$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`google-sign-in:${googleId}`}))`;
+}
+
+/** Held while checking that the system has no admin and appointing one. */
+export async function lockFirstAdmin(): Promise<void> {
+  await db().$executeRaw`SELECT pg_advisory_xact_lock(hashtext('first-admin'))`;
+}
+
 /** Serializes slug generation, which reads the taken slugs before inserting. */
 export async function lockSlugGeneration(): Promise<void> {
   await db().$executeRaw`SELECT pg_advisory_xact_lock(hashtext('article-slug'))`;

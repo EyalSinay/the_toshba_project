@@ -8,6 +8,7 @@ The system MUST write audit logs for:
 - rejections
 - edits
 - verification actions
+- role changes, including the appointment of the first Admin
 
 ## AuditLog Entity
 

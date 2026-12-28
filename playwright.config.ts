@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { TEST_AUTH_SECRET } from './tests/support/session';
 import { testDatabaseUrl } from './tests/support/test-database';
 
 // Not the development port, so a running `npm run dev` is never tested by mistake.
@@ -24,7 +25,7 @@ export default defineConfig({
     url: `${BASE_URL}/login`,
     env: {
       DATABASE_URL: testDatabaseUrl(),
-      AUTH_SECRET: 'only-for-end-to-end-tests',
+      AUTH_SECRET: TEST_AUTH_SECRET,
       AUTH_URL: BASE_URL,
       AUTH_TRUST_HOST: 'true',
     },

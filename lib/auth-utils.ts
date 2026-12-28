@@ -2,7 +2,7 @@ import { cache } from 'react';
 import { forbidden, unauthorized } from '@/domain/errors';
 import { canContribute } from '@/domain/permissions/rules';
 import { assertAllowed, type UserRole } from '@/domain/types';
-import { findSessionUser, type DbUser } from '@/db/user-repository';
+import { findUserById, type DbUser } from '@/db/user-repository';
 import { auth } from './auth';
 
 export type SessionUser = DbUser;
@@ -13,14 +13,9 @@ export type SessionUser = DbUser;
  */
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const session = await auth();
-  if (!session?.user?.id) return null;
-
-  const found = await findSessionUser(session.user.id);
-  if (!found) return null;
-  // Linking a Google account removes the password. A session opened with that
-  // password ends with it.
-  if (session.provider !== 'google' && !found.hasPassword) return null;
-  return found.user;
+  // A session that Google did not open is from before it was the only way in.
+  if (!session?.user?.id || session.provider !== 'google') return null;
+  return findUserById(session.user.id);
 });
 
 export async function requireAuth(): Promise<SessionUser> {
