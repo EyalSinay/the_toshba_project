@@ -36,8 +36,9 @@ export function findDocumentProblem(document: unknown): string | null {
 
     const { type, attrs, content } = node;
     if (type !== undefined && typeof type !== 'string') return 'מבנה התוכן אינו תקין';
+    if (attrs !== undefined && !isPlainObject(attrs)) return 'מבנה התוכן אינו תקין';
     if (type === 'uploadedImage') {
-      const src = isPlainObject(attrs) ? attrs.src : undefined;
+      const src = attrs?.src;
       if (typeof src !== 'string' || !UPLOADED_IMAGE_SRC.test(src)) {
         return 'התוכן כולל תמונה ממקור לא מורשה';
       }

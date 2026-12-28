@@ -30,6 +30,10 @@ describe('documents from the browser', () => {
     }
   });
 
+  it.each([null, 'text', []])('are refused when the attributes of a node are %j', (attrs) => {
+    expect(isValid({ type: 'doc', content: [{ type: 'sourceCitation', attrs }] })).toBe(false);
+  });
+
   it('are refused when nested too deeply', () => {
     let node: object = { type: 'text' };
     for (let i = 0; i < 200; i++) node = { type: 'blockquote', content: [node] };
