@@ -76,6 +76,24 @@ test('an article goes from a draft to a published text', async ({ page, browser 
   await expect(page.getByText('בראשית א׳:ב׳')).toBeVisible();
 });
 
+test('a draft is deleted only after it is confirmed', async ({ page }) => {
+  await login(page, USERS.author);
+  await page.getByRole('button', { name: 'הצע מאמר חדש' }).click();
+  await page.waitForURL('**/edit');
+  const draftPath = new URL(page.url()).pathname;
+  const dialog = page.getByRole('dialog');
+
+  await page.getByRole('button', { name: 'מחיקת הטיוטה' }).click();
+  await dialog.getByRole('button', { name: 'ביטול', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(draftPath);
+
+  await page.getByRole('button', { name: 'מחיקת הטיוטה' }).click();
+  await dialog.getByRole('button', { name: 'מחיקה', exact: true }).click();
+  await expect(page).toHaveURL('/articles');
+  expect((await page.goto(draftPath))?.status()).toBe(404);
+});
+
 test('the Back button returns to the text as it was left', async ({ page }) => {
   await login(page, USERS.author);
   await page.getByRole('button', { name: 'הצע מאמר חדש' }).click();

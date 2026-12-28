@@ -71,6 +71,11 @@ test('an opinion is seen by others only after it is published', async ({ page, b
   await page.getByRole('dialog').getByRole('button', { name: 'מעבר לעריכה' }).click();
   await page.waitForURL('**/edit');
   expect((await reader.goto(opinionPath))?.status()).toBe(404);
+
+  await page.getByRole('button', { name: 'מחיקת הדעה' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'מחיקה', exact: true }).click();
+  await expect(page).toHaveURL(articlePath);
+  expect((await page.goto(opinionPath))?.status()).toBe(404);
 });
 
 test('a minor change is reviewed and keeps the agreements', async ({ page, browser }) => {

@@ -103,7 +103,7 @@ model ArticleSnapshot {
   article  Article?
 
   // NOTE: GIN indexes on the three *Snapshot JSON columns are created via the
-  // 20260520140000 migration. Prisma cannot express GIN expressions
+  // 20260528103333_source_ranges migration. Prisma cannot express GIN expressions
   // declaratively, so do not delete those indexes when running migrate dev.
 }
 

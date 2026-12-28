@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAction } from '@/ui/hooks/use-action';
 import { api } from '@/ui/lib/api';
 import { ConfirmDialog } from './confirm-dialog';
+import { DeleteDialog } from './delete-dialog';
 import { ErrorText } from './error-text';
 
 interface RevisionEditorActionsProps {
@@ -91,22 +92,15 @@ export function RevisionEditorActions({
         אחרי ההגשה המאמר מתחיל לצבור הסכמות מהקהילה. שינוי שלו בהמשך עלול לבטל את כל ההסכמות.
       </ConfirmDialog>
 
-      <ConfirmDialog
+      <DeleteDialog
         open={asking === 'delete'}
         onClose={close}
         title="מחיקת הטיוטה"
-        actions={[
-          {
-            label: pending ? 'מוחק…' : 'מחיקה',
-            onClick: () => void remove(),
-            variant: 'danger',
-            disabled: pending,
-          },
-          { label: 'ביטול', onClick: close, variant: 'secondary' },
-        ]}
+        onDelete={() => void remove()}
+        pending={pending}
       >
         הטיוטה תימחק לצמיתות.
-      </ConfirmDialog>
+      </DeleteDialog>
     </div>
   );
 }
