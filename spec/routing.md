@@ -32,6 +32,8 @@
 /print-lists  
 /print-lists/[id]  
 /print-lists/[id]/print  
+/access-tokens — the computers that may read the site in the user's name  
+/cli-login — connects one, opened by `toshba login` (`spec/local-workspace.md`)  
 
 ## Users and verification
 

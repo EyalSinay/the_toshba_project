@@ -24,6 +24,7 @@ Pending users:
 
 - read-only, except that they may withdraw what they wrote before (relevant after a verification was revoked): unpublish or delete an opinion, withdraw an agreement with an opinion, retract or delete a revision, and delete a minor change request on it, a pending image or a print list
 - request verification
+- connect a computer that reads the export in their name, and disconnect it. An access token gives reading only, is accepted only by `/api/export`, and is seen and revoked only by its owner
 
 ## Role-based (hierarchical: Admin > Senior > Moderator > User)
 

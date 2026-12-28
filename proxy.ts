@@ -5,7 +5,7 @@ import { contentSecurityPolicy } from '@/lib/content-security-policy';
 // A first redirect to the login page. Every page and API route also checks the
 // session itself, against the database.
 const PROTECTED_PATHS = [
-  /^\/(admin|drafts|notifications|print-lists|verification|verification-requests)(\/|$)/,
+  /^\/(access-tokens|admin|cli-login|drafts|notifications|print-lists|verification|verification-requests)(\/|$)/,
   /^\/(articles|revisions)\/.*\/edit$/,
 ];
 
