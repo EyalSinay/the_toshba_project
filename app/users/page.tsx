@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import type { SearchParams } from '@/lib/search-params';
 import Link from 'next/link';
 import { listUsers } from '@/db/user-repository';
 import { requirePageViewer } from '@/lib/page-guards';
@@ -10,11 +11,7 @@ export const metadata: Metadata = { title: 'משתמשים' };
 
 const LIMIT = 100;
 
-export default async function UsersPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, unknown>>;
-}) {
+export default async function UsersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requirePageViewer('/users');
   const filters = parseUserFilters(await searchParams);
   const users = await listUsers({ ...filters, limit: LIMIT });

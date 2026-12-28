@@ -1,9 +1,13 @@
+import type { JsonValue } from '@/domain/json';
+import type { PrintListSettings } from '@/domain/print-list/settings';
+import { toJson } from './json';
 import { db } from './prisma';
 
 export interface DbPrintList {
   id: string;
   userId: string;
-  settings: unknown;
+  /** As stored; read it with `readPrintListSettings`. */
+  settings: JsonValue;
   createdAt: Date;
   user: { id: string; name: string };
 }
@@ -18,12 +22,12 @@ const PRINT_LIST_SELECT = {
 
 export async function createPrintList(data: {
   userId: string;
-  settings: unknown;
+  settings: PrintListSettings;
 }): Promise<DbPrintList> {
   return db().printList.create({
     data: {
       userId: data.userId,
-      settings: (data.settings ?? {}) as object,
+      settings: toJson(data.settings),
     },
     select: PRINT_LIST_SELECT,
   });
@@ -41,10 +45,13 @@ export async function listPrintListsByUser(userId: string): Promise<DbPrintList[
   });
 }
 
-export async function updatePrintListSettings(id: string, settings: unknown): Promise<DbPrintList> {
+export async function updatePrintListSettings(
+  id: string,
+  settings: PrintListSettings,
+): Promise<DbPrintList> {
   return db().printList.update({
     where: { id },
-    data: { settings: settings as object },
+    data: { settings: toJson(settings) },
     select: PRINT_LIST_SELECT,
   });
 }

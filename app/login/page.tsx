@@ -2,11 +2,10 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth-utils';
 import { safeCallbackUrl } from '@/lib/safe-callback-url';
+import type { SearchParams } from '@/lib/search-params';
 import { LoginForm } from '@/ui/components/login-form';
 
 export const metadata: Metadata = { title: 'התחברות' };
-
-type SearchParams = Record<string, string | string[] | undefined>;
 
 function firstValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;

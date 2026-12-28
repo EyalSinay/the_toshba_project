@@ -11,7 +11,7 @@ interface ActionButtonProps {
   label: string;
   pendingLabel?: string;
   className?: string;
-  request: { url: string; method: 'POST' | 'PUT' | 'DELETE'; body?: unknown };
+  request: { url: string; method: 'POST' | 'PUT' | 'DELETE'; body?: object };
   /** Asks before sending. */
   confirm?: { title: string; message: string; variant?: DialogAction['variant'] };
   /** Where to go on success; stays on the refreshed page by default. */

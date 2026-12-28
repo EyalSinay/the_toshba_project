@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { collectImageUsages, documentSchema } from '../content/document';
 
-const image = (src: unknown) => ({
+const image = (src?: string) => ({
   type: 'doc',
   content: [{ type: 'uploadedImage', attrs: { imageId: 'i1', src } }],
 });

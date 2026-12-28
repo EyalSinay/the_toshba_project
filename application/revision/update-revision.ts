@@ -1,3 +1,5 @@
+import type { ContentNode } from '@/domain/content/document';
+import type { SnapshotInput } from '@/domain/content/snapshot';
 import { canContribute } from '@/domain/permissions/rules';
 import { canEditRevision, getEditPolicy, type EditPolicy } from '@/domain/revision/editing';
 import { assertAllowed, type DomainUser } from '@/domain/types';
@@ -5,7 +7,7 @@ import { countAgreementsByRevision, deleteAgreementsByRevision } from '@/db/agre
 import { createAuditLog } from '@/db/audit-log-repository';
 import { lockRevision } from '@/db/locks';
 import { withTransaction } from '@/db/prisma';
-import { updateRevisionContent, type SnapshotInput } from '@/db/revision-repository';
+import { updateRevisionContent } from '@/db/revision-repository';
 import { assertRevisionVisible, loadRevision, toDomainRevision } from './_load-revision';
 
 export interface UpdateRevisionInput {
@@ -13,7 +15,7 @@ export interface UpdateRevisionInput {
   revisionId: string;
   title: string;
   /** Omit to change the other fields only. */
-  content?: unknown;
+  content?: ContentNode;
   snapshot: SnapshotInput;
 }
 

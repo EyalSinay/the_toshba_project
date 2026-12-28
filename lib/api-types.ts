@@ -1,3 +1,5 @@
+import type { JsonObject } from '@/domain/json';
+
 export type ApiSuccessResponse<T> = {
   success: true;
   data: T;
@@ -6,7 +8,7 @@ export type ApiSuccessResponse<T> = {
 export type ApiErrorDetail = {
   code: string;
   message: string;
-  details?: Record<string, unknown>;
+  details?: JsonObject;
 };
 
 export type ApiErrorResponse = {

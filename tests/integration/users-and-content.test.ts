@@ -14,6 +14,7 @@ import { revokeVerification } from '@/application/verification/revoke-verificati
 import { listArticlesForTable } from '@/db/article-repository';
 import { db, withTransaction } from '@/db/prisma';
 import { findResponseById } from '@/db/opinion-repository';
+import type { ContentNode } from '@/domain/content/document';
 import { createPublished, createUser, paragraph, race } from './fixtures';
 
 describe('verification', () => {
@@ -170,7 +171,7 @@ describe('merging topics', () => {
     const user = await createUser();
     const admin = await createUser('Admin');
     const { revisionId } = await createRevision({ user, title: 'שבת' });
-    const save = (content: unknown) =>
+    const save = (content: ContentNode) =>
       updateRevision({ user, revisionId, title: 'שבת', content, snapshot: {} });
     await save(mark(victim));
 

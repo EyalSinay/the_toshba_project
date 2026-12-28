@@ -1,3 +1,4 @@
+import type { JsonObject, JsonValue } from '@/domain/json';
 import type { ContentNode } from './document';
 import {
   numberCitations,
@@ -38,6 +39,9 @@ export interface Snapshot {
   referencesSnapshot: ReferenceEntry[];
 }
 
+/** What is saved with a text. An absent field stays as it was. */
+export type SnapshotInput = Partial<Snapshot> & { contentLength?: number };
+
 export const EMPTY_SNAPSHOT: Snapshot = {
   topicsSnapshot: [],
   sagesSnapshot: [],
@@ -51,14 +55,12 @@ export interface SnapshotSource {
 }
 
 /** Visits every node in document order. */
-function walk(content: unknown, visit: (node: ContentNode) => void): void {
-  if (!content || typeof content !== 'object') return;
-  const node = content as ContentNode;
+function walk(node: ContentNode, visit: (node: ContentNode) => void): void {
   visit(node);
-  if (Array.isArray(node.content)) node.content.forEach((child) => walk(child, visit));
+  node.content?.forEach((child) => walk(child, visit));
 }
 
-function text(value: unknown): string {
+function text(value: JsonValue | undefined): string {
   return typeof value === 'string' ? value : '';
 }
 
@@ -67,7 +69,7 @@ function text(value: unknown): string {
  * source is not in `sourcesById` has no label to show and is left out.
  */
 export function snapshotOfContent(
-  content: unknown,
+  content: ContentNode,
   sourcesById: ReadonlyMap<string, SnapshotSource>,
 ): Snapshot {
   const topics = new Map<string, TagEntry>();
@@ -75,7 +77,7 @@ export function snapshotOfContent(
   const references = new Map<string, ReferenceEntry>();
   const sources = new Map<string, SourceEntry>();
 
-  function addOnce<T>(map: Map<string, T>, id: unknown, build: (id: string) => T) {
+  function addOnce<T>(map: Map<string, T>, id: JsonValue | undefined, build: (id: string) => T) {
     if (typeof id === 'string' && id && !map.has(id)) map.set(id, build(id));
   }
 
@@ -139,8 +141,8 @@ export function mergeSnapshots(base: Snapshot, extra: Snapshot): Snapshot {
   };
 }
 
-function splitBy<T>(entries: unknown, mentioned: Set<string>, key: (entry: T) => string) {
-  const list = (Array.isArray(entries) ? entries : []) as T[];
+function splitBy<T>(entries: T[] | undefined, mentioned: Set<string>, key: (entry: T) => string) {
+  const list = entries ?? [];
   return {
     body: list.filter((entry) => mentioned.has(key(entry))),
     abstract: list.filter((entry) => !mentioned.has(key(entry))),
@@ -149,8 +151,8 @@ function splitBy<T>(entries: unknown, mentioned: Set<string>, key: (entry: T) =>
 
 /** Separates what a document's text mentions from what is only attached to it. */
 export function splitSnapshot(
-  snapshot: { [K in keyof Snapshot]?: unknown },
-  content: unknown,
+  snapshot: Partial<Snapshot>,
+  content: ContentNode,
 ): { body: Snapshot; abstract: Snapshot } {
   const mentioned = {
     topics: new Set<string>(),
@@ -168,14 +170,10 @@ export function splitSnapshot(
     }
   });
 
-  const topics = splitBy<TagEntry>(snapshot.topicsSnapshot, mentioned.topics, byId);
-  const sages = splitBy<TagEntry>(snapshot.sagesSnapshot, mentioned.sages, byId);
-  const sources = splitBy<SourceEntry>(snapshot.sourcesSnapshot, mentioned.sources, byId);
-  const references = splitBy<ReferenceEntry>(
-    snapshot.referencesSnapshot,
-    mentioned.references,
-    byArticleId,
-  );
+  const topics = splitBy(snapshot.topicsSnapshot, mentioned.topics, byId);
+  const sages = splitBy(snapshot.sagesSnapshot, mentioned.sages, byId);
+  const sources = splitBy(snapshot.sourcesSnapshot, mentioned.sources, byId);
+  const references = splitBy(snapshot.referencesSnapshot, mentioned.references, byArticleId);
   const side = (name: 'body' | 'abstract'): Snapshot => ({
     topicsSnapshot: topics[name],
     sagesSnapshot: sages[name],
@@ -185,8 +183,8 @@ export function splitSnapshot(
   return { body: side('body'), abstract: side('abstract') };
 }
 
-function citationAttrs(content: unknown): Array<Record<string, unknown>> {
-  const citations: Array<Record<string, unknown>> = [];
+function citationAttrs(content: ContentNode): JsonObject[] {
+  const citations: JsonObject[] = [];
   walk(content, ({ type, attrs = {} }) => {
     if (type === 'sourceCitation') citations.push(attrs);
   });
@@ -194,7 +192,7 @@ function citationAttrs(content: unknown): Array<Record<string, unknown>> {
 }
 
 /** The [n] of each cited range, by range key, as shown in the text. */
-export function citationNumbersByKey(content: unknown): Map<string, number> {
+export function citationNumbersByKey(content: ContentNode): Map<string, number> {
   const citations = citationAttrs(content);
   const numbers = numberCitations(citations);
   const byKey = new Map<string, number>();
@@ -211,7 +209,7 @@ export interface MissingSourceNote {
 }
 
 /** The sources described in words because the catalog doesn't have them. */
-export function missingSourceNotes(content: unknown): MissingSourceNote[] {
+export function missingSourceNotes(content: ContentNode): MissingSourceNote[] {
   const citations = citationAttrs(content);
   const numbers = numberCitations(citations);
   return citations.flatMap(({ missingText }, index) =>
@@ -220,7 +218,7 @@ export function missingSourceNotes(content: unknown): MissingSourceNote[] {
 }
 
 /** Ids of the sources at both ends of every cited range. */
-export function citedSourceIds(content: unknown): string[] {
+export function citedSourceIds(content: ContentNode): string[] {
   const ranges = citationAttrs(content).map(readCitationRange);
   return [
     ...new Set(ranges.flatMap((range) => (range ? [range.startSourceId, range.endSourceId] : []))),

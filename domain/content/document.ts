@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { JsonObject } from '@/domain/json';
 
 /**
  * Shape and size limits for rich-text documents and their snapshots. The JSON
@@ -8,7 +9,7 @@ import { z } from 'zod';
 
 export interface ContentNode {
   type?: string;
-  attrs?: Record<string, unknown>;
+  attrs?: JsonObject;
   content?: ContentNode[];
 }
 
@@ -50,7 +51,7 @@ export function findDocumentProblem(document: unknown): string | null {
   return null;
 }
 
-export const documentSchema = z.unknown().superRefine((value, context) => {
+export const documentSchema = z.custom<ContentNode>().superRefine((value, context) => {
   const problem = findDocumentProblem(value);
   if (problem) context.addIssue({ code: 'custom', message: problem });
 });
@@ -99,19 +100,18 @@ export interface ImageUsage {
   src: string;
 }
 
-export function collectImageUsages(document: unknown): ImageUsage[] {
+export function collectImageUsages(document: ContentNode): ImageUsage[] {
   const usages: ImageUsage[] = [];
-  const pending: unknown[] = [document];
+  const pending = [document];
   while (pending.length > 0) {
-    const node = pending.pop();
-    if (!isPlainObject(node)) continue;
-    if (node.type === 'uploadedImage' && isPlainObject(node.attrs)) {
-      const { imageId, src } = node.attrs;
+    const { type, attrs, content } = pending.pop()!;
+    if (type === 'uploadedImage' && attrs) {
+      const { imageId, src } = attrs;
       if (typeof imageId === 'string' && imageId && typeof src === 'string') {
         usages.push({ imageId, src });
       }
     }
-    if (Array.isArray(node.content)) pending.push(...node.content);
+    if (content) pending.push(...content);
   }
   return usages;
 }

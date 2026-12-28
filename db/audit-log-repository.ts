@@ -1,3 +1,5 @@
+import type { JsonObject } from '@/domain/json';
+import { toJson } from './json';
 import { db } from './prisma';
 
 export async function createAuditLog(data: {
@@ -5,7 +7,7 @@ export async function createAuditLog(data: {
   entityType: string;
   entityId: string;
   userId: string;
-  metadata?: Record<string, unknown>;
+  metadata?: JsonObject;
 }): Promise<void> {
   await db().auditLog.create({
     data: {
@@ -13,7 +15,7 @@ export async function createAuditLog(data: {
       entityType: data.entityType,
       entityId: data.entityId,
       userId: data.userId,
-      metadata: (data.metadata ?? {}) as object,
+      metadata: toJson(data.metadata ?? {}),
     },
   });
 }

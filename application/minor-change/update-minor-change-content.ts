@@ -1,3 +1,5 @@
+import type { ContentNode } from '@/domain/content/document';
+import type { SnapshotInput } from '@/domain/content/snapshot';
 import { forbidden } from '@/domain/errors';
 import { canManageMinorChangeRequest } from '@/domain/minor-change/rules';
 import { canContribute } from '@/domain/permissions/rules';
@@ -15,8 +17,8 @@ export interface UpdateMinorChangeContentInput {
   user: DomainUser;
   requestId: string;
   title?: string;
-  content?: unknown;
-  snapshotData?: unknown;
+  content?: ContentNode;
+  snapshotData?: SnapshotInput;
   message?: string;
 }
 

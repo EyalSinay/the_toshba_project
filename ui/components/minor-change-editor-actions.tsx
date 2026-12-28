@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import type { ContentNode } from '@/domain/content/document';
+import type { SnapshotInput } from '@/domain/content/snapshot';
 import { useAction } from '@/ui/hooks/use-action';
 import { api, ApiRequestError } from '@/ui/lib/api';
 import { ConfirmDialog } from './confirm-dialog';
@@ -12,7 +14,7 @@ interface MinorChangeEditorActionsProps {
   revisionId: string;
   /** The open request being edited; null when starting one. */
   request: { id: string; message: string } | null;
-  getPayload: () => { title: string; content: unknown; snapshot: unknown };
+  getPayload: () => { title: string; content: ContentNode; snapshot: SnapshotInput };
   canSend: boolean;
   onMessageChange: () => void;
   /** Called once the change was sent or deleted, before leaving the page. */

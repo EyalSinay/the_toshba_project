@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import type { SearchParams } from '@/lib/search-params';
 import Link from 'next/link';
 import { listUsers, type DbUser } from '@/db/user-repository';
 import {
@@ -24,7 +25,7 @@ const LIMIT = 100;
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, unknown>>;
+  searchParams: Promise<SearchParams>;
 }) {
   const viewer = await requireAdminViewer(canApproveImage);
   const filters = parseUserFilters(await searchParams);

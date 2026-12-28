@@ -1,42 +1,27 @@
-/**
- * Helpers that derive denormalized Article-level fields from a snapshot's
- * sourcesSnapshot JSON. Kept pure / framework-free so callers in the
- * application layer can use them inside transactions.
- */
+import type { SourceEntry } from '@/domain/content/snapshot';
 
-interface MaybeSourceEntry {
-  bookIndex?: number;
-  startSourceIndex?: number;
+type SourcePosition = Pick<SourceEntry, 'bookIndex' | 'startSourceIndex'>;
+
+function isBefore(a: SourcePosition, b: SourcePosition): boolean {
+  if (a.bookIndex !== b.bookIndex) return a.bookIndex < b.bookIndex;
+  return a.startSourceIndex < b.startSourceIndex;
 }
 
 /**
- * Computes the (minBookIndex, minStartSourceIndex) tuple denormalized onto
- * Article for the /articles list's "מקורות" sort column. The composite
- * ordering is (minBookIndex ASC, minStartSourceIndex ASC) — first by book,
- * then by the start of the earliest range in that book.
- *
- * Returns both fields null when the snapshot has no usable range entries.
+ * The position of the first cited source, by book and then by the start of the
+ * range. It is copied to the Article, where the /articles list sorts by it.
+ * Both fields are null when nothing is cited.
  */
-export function extractMinBookAndSourceIndex(sourcesSnapshot: unknown): {
+export function extractMinBookAndSourceIndex(sources: SourcePosition[]): {
   minBookIndex: number | null;
   minStartSourceIndex: number | null;
 } {
-  if (!Array.isArray(sourcesSnapshot)) {
-    return { minBookIndex: null, minStartSourceIndex: null };
+  let first: SourcePosition | null = null;
+  for (const source of sources) {
+    if (!first || isBefore(source, first)) first = source;
   }
-  let minBook: number | null = null;
-  let minStart: number | null = null;
-  for (const raw of sourcesSnapshot) {
-    if (!raw || typeof raw !== 'object') continue;
-    const e = raw as MaybeSourceEntry;
-    if (typeof e.bookIndex !== 'number') continue;
-    if (typeof e.startSourceIndex !== 'number') continue;
-    if (minBook === null || e.bookIndex < minBook) {
-      minBook = e.bookIndex;
-      minStart = e.startSourceIndex;
-    } else if (e.bookIndex === minBook && e.startSourceIndex < (minStart ?? Infinity)) {
-      minStart = e.startSourceIndex;
-    }
-  }
-  return { minBookIndex: minBook, minStartSourceIndex: minStart };
+  return {
+    minBookIndex: first?.bookIndex ?? null,
+    minStartSourceIndex: first?.startSourceIndex ?? null,
+  };
 }

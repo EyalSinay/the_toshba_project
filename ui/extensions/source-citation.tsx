@@ -10,6 +10,7 @@ import {
   readCitationRange,
   type CitationRange,
 } from '@/domain/content/citation';
+import type { JsonObject } from '@/domain/json';
 import { SourceTooltip } from '@/ui/components/tiptap-editor/source-tooltip';
 import { insertAtom, removeNodes } from './atom-nodes';
 
@@ -24,7 +25,7 @@ function getCitationNumbers(doc: ProseMirrorNode): Map<number, number> {
   if (known) return known;
 
   const positions: number[] = [];
-  const citations: Array<Record<string, unknown>> = [];
+  const citations: JsonObject[] = [];
   doc.descendants((node, position) => {
     if (node.type.name !== NODE_NAME) return;
     positions.push(position);
@@ -109,7 +110,7 @@ export const SourceCitationExtension = Node.create({
 });
 
 /** A citation follows the selected text, unlike a mention, which replaces it. */
-function insertCitation(editor: Editor, attrs: Record<string, unknown>) {
+function insertCitation(editor: Editor, attrs: JsonObject) {
   editor.commands.setTextSelection(editor.state.selection.to);
   insertAtom(editor, NODE_NAME, attrs);
 }

@@ -2,6 +2,7 @@ import Form from 'next/form';
 import { z } from 'zod';
 import { USER_ROLE_LABELS } from '@/domain/labels';
 import type { UserRole, UserStatus } from '@/domain/types';
+import type { SearchParams } from '@/lib/search-params';
 import { userRoleSchema, userStatusSchema } from '@/lib/request-schemas';
 
 export interface UserFilters {
@@ -24,7 +25,7 @@ const filtersSchema = z.object({
 });
 
 /** Reads the filters this form puts in the address. */
-export function parseUserFilters(searchParams: unknown): UserFilters {
+export function parseUserFilters(searchParams: SearchParams): UserFilters {
   return filtersSchema.parse(searchParams);
 }
 

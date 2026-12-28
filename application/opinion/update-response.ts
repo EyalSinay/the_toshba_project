@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import type { ContentNode } from '@/domain/content/document';
 import { canEditResponse } from '@/domain/opinion/rules';
 import { canContribute } from '@/domain/permissions/rules';
 import { assertAllowed, type DomainUser } from '@/domain/types';
@@ -12,7 +13,7 @@ import { assertOwnTargetCluster, loadCurrentRevisionId, loadVisibleResponse } fr
 export interface UpdateResponseInput {
   user: DomainUser;
   responseId: string;
-  content?: unknown;
+  content?: ContentNode;
   clusterId?: string;
   published?: boolean;
 }

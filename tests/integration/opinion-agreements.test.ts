@@ -6,6 +6,7 @@ import { updateOpinionResponse } from '@/application/opinion/update-response';
 import { withdrawAgreement } from '@/application/opinion/withdraw-agreement';
 import { findResponseById } from '@/db/opinion-repository';
 import { db } from '@/db/prisma';
+import type { ContentNode } from '@/domain/content/document';
 import { textVersion } from '@/domain/revision/text-version';
 import type { DomainUser } from '@/domain/types';
 import { createPublished, createUser, paragraph, race } from './fixtures';
@@ -17,7 +18,7 @@ let clusterId: string;
 
 const agree = (user: DomainUser, version?: string) =>
   agreeWithResponse({ user, userName: 'יוסי', responseId, version });
-const update = (changes: { content?: unknown; clusterId?: string; published?: boolean }) =>
+const update = (changes: { content?: ContentNode; clusterId?: string; published?: boolean }) =>
   updateOpinionResponse({ user: author, responseId, ...changes });
 const load = async () => (await findResponseById(responseId))!;
 const count = async () => (await load())._count.agreements;

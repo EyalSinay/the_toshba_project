@@ -3,7 +3,7 @@ import { canManageMinorChangeRequest } from '@/domain/minor-change/rules';
 import type { EditorMode } from '@/lib/revision-paths';
 import type { DomainUser } from '@/domain/types';
 import { findPendingRequestByRevision } from '@/db/minor-change-repository';
-import { findRevisionById, type SnapshotInput } from '@/db/revision-repository';
+import { findRevisionById } from '@/db/revision-repository';
 import { toDomainRevision } from './_load-revision';
 
 export type EditorData = NonNullable<Awaited<ReturnType<typeof loadEditorData>>>;
@@ -28,7 +28,7 @@ export async function loadEditorData(revisionId: string, viewer: DomainUser, mod
 
   const request = mode === 'mcr' ? await findPendingRequestByRevision(revisionId) : null;
   const content = request?.content ?? revision.content;
-  const snapshot = (request?.snapshotData ?? revision.snapshot) as SnapshotInput;
+  const snapshot = request?.snapshotData ?? revision.snapshot;
 
   return {
     revision: {

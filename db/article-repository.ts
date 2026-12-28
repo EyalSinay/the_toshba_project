@@ -1,15 +1,9 @@
 import { db } from './prisma';
+import { fromJson } from './json';
 import { escapeLike } from './like';
+import { SNAPSHOT_SELECT, toDbSnapshot, type DbArticleSnapshot } from './snapshot-row';
+import type { ContentNode } from '@/domain/content/document';
 import { Prisma } from '@/db/generated/prisma/client';
-
-export interface DbArticleSnapshot {
-  id: string;
-  sourcesSnapshot: unknown;
-  topicsSnapshot: unknown;
-  sagesSnapshot: unknown;
-  referencesSnapshot: unknown;
-  contentLength: number;
-}
 
 export interface DbArticle {
   id: string;
@@ -36,17 +30,14 @@ const ARTICLE_SELECT = {
   updatedAt: true,
   minBookIndex: true,
   minStartSourceIndex: true,
-  snapshot: {
-    select: {
-      id: true,
-      sourcesSnapshot: true,
-      topicsSnapshot: true,
-      sagesSnapshot: true,
-      referencesSnapshot: true,
-      contentLength: true,
-    },
-  },
+  snapshot: { select: SNAPSHOT_SELECT },
 } as const;
+
+type ArticleRow = Prisma.ArticleGetPayload<{ select: typeof ARTICLE_SELECT }>;
+
+function toDbArticle(row: ArticleRow): DbArticle {
+  return { ...row, snapshot: row.snapshot && toDbSnapshot(row.snapshot) };
+}
 
 export async function createArticle(data: {
   title: string;
@@ -58,22 +49,26 @@ export async function createArticle(data: {
   minStartSourceIndex?: number | null;
 }): Promise<DbArticle> {
   const { minBookIndex, minStartSourceIndex, ...rest } = data;
-  return db().article.create({
-    data: {
-      ...rest,
-      ...(minBookIndex !== undefined ? { minBookIndex } : {}),
-      ...(minStartSourceIndex !== undefined ? { minStartSourceIndex } : {}),
-    },
-    select: ARTICLE_SELECT,
-  });
+  return toDbArticle(
+    await db().article.create({
+      data: {
+        ...rest,
+        ...(minBookIndex !== undefined ? { minBookIndex } : {}),
+        ...(minStartSourceIndex !== undefined ? { minStartSourceIndex } : {}),
+      },
+      select: ARTICLE_SELECT,
+    }),
+  );
 }
 
 export async function findArticleBySlug(slug: string): Promise<DbArticle | null> {
-  return db().article.findUnique({ where: { slug }, select: ARTICLE_SELECT });
+  const row = await db().article.findUnique({ where: { slug }, select: ARTICLE_SELECT });
+  return row && toDbArticle(row);
 }
 
 export async function findArticleById(id: string): Promise<DbArticle | null> {
-  return db().article.findUnique({ where: { id }, select: ARTICLE_SELECT });
+  const row = await db().article.findUnique({ where: { id }, select: ARTICLE_SELECT });
+  return row && toDbArticle(row);
 }
 
 export async function listArticles(opts: {
@@ -82,7 +77,7 @@ export async function listArticles(opts: {
   search?: string;
 }): Promise<DbArticle[]> {
   const limit = opts.limit ?? 50;
-  return db().article.findMany({
+  const rows = await db().article.findMany({
     select: ARTICLE_SELECT,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,
@@ -91,6 +86,7 @@ export async function listArticles(opts: {
       ? { where: { title: { contains: escapeLike(opts.search), mode: 'insensitive' } } }
       : {}),
   });
+  return rows.map(toDbArticle);
 }
 
 export async function listSlugsStartingWith(prefix: string): Promise<string[]> {
@@ -106,11 +102,11 @@ export interface DbPrintableArticle {
   title: string;
   createdAt: Date;
   updatedAt: Date;
-  currentRevision: { content: unknown; createdByUserId: string } | null;
+  currentRevision: { content: ContentNode; createdByUserId: string } | null;
 }
 
 export async function listPrintableArticles(ids: string[]): Promise<DbPrintableArticle[]> {
-  return db().article.findMany({
+  const rows = await db().article.findMany({
     where: { id: { in: ids } },
     select: {
       id: true,
@@ -120,6 +116,13 @@ export async function listPrintableArticles(ids: string[]): Promise<DbPrintableA
       currentRevision: { select: { content: true, createdByUserId: true } },
     },
   });
+  return rows.map(({ currentRevision, ...article }) => ({
+    ...article,
+    currentRevision: currentRevision && {
+      ...currentRevision,
+      content: fromJson<ContentNode>(currentRevision.content),
+    },
+  }));
 }
 
 // ─── /articles table view (heavy filter/sort/search) ─────────────────────
@@ -276,7 +279,7 @@ export async function listArticlesForTable(
   const items: DbArticle[] = [];
   for (const id of ids) {
     const row = byId.get(id);
-    if (row) items.push(row);
+    if (row) items.push(toDbArticle(row));
   }
   return { items, total };
 }
@@ -289,18 +292,20 @@ export async function updateArticleCurrentRevision(
   minBookIndex: number | null,
   minStartSourceIndex: number | null,
 ): Promise<DbArticle> {
-  return db().article.update({
-    where: { id: articleId },
-    data: {
-      currentRevisionId: revisionId,
-      snapshotId,
-      title,
-      minBookIndex,
-      minStartSourceIndex,
-      // Bumped on every snapshot swap so the /articles list can sort by
-      // "last modified" without joining ArticleRevision.
-      updatedAt: new Date(),
-    },
-    select: ARTICLE_SELECT,
-  });
+  return toDbArticle(
+    await db().article.update({
+      where: { id: articleId },
+      data: {
+        currentRevisionId: revisionId,
+        snapshotId,
+        title,
+        minBookIndex,
+        minStartSourceIndex,
+        // Bumped on every snapshot swap so the /articles list can sort by
+        // "last modified" without joining ArticleRevision.
+        updatedAt: new Date(),
+      },
+      select: ARTICLE_SELECT,
+    }),
+  );
 }

@@ -1,3 +1,4 @@
+import type { JsonObject } from '@/domain/json';
 import type { ApiErrorDetail } from '@/lib/api-types';
 
 const FALLBACK_MESSAGE = 'אירעה שגיאה. יש לנסות שוב';
@@ -7,7 +8,7 @@ export class ApiRequestError extends Error {
   constructor(
     message: string,
     readonly code: string,
-    readonly details?: Record<string, unknown>,
+    readonly details?: JsonObject,
   ) {
     super(message);
     this.name = 'ApiRequestError';
@@ -17,12 +18,15 @@ export class ApiRequestError extends Error {
 interface ApiOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   /** Sent as JSON, except FormData, which is sent as is. */
-  body?: unknown;
+  body?: object;
   signal?: AbortSignal;
 }
 
-/** Calls the internal API and returns `data`, or throws an ApiRequestError. */
-export async function api<T = unknown>(
+/**
+ * Calls the internal API and returns `data`, or throws an ApiRequestError. A
+ * caller that uses the data names its type.
+ */
+export async function api<T = void>(
   url: string,
   { body, ...options }: ApiOptions = {},
 ): Promise<T> {

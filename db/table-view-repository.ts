@@ -1,3 +1,6 @@
+import type { ArticlesViewConfig } from '@/domain/articles-list/view-config';
+import type { JsonValue } from '@/domain/json';
+import { toJson } from './json';
 import { db } from './prisma';
 
 export interface DbTableView {
@@ -5,7 +8,8 @@ export interface DbTableView {
   userSettingsId: string;
   name: string;
   scope: string;
-  config: unknown;
+  /** As stored; it depends on the scope, and is checked when it is read. */
+  config: JsonValue;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -39,14 +43,14 @@ export async function createTableView(data: {
   userSettingsId: string;
   name: string;
   scope: string;
-  config: unknown;
+  config: ArticlesViewConfig;
 }): Promise<DbTableView> {
   return db().tableView.create({
     data: {
       userSettingsId: data.userSettingsId,
       name: data.name,
       scope: data.scope,
-      config: data.config as object,
+      config: toJson(data.config),
     },
     select: TABLE_VIEW_SELECT,
   });
@@ -54,13 +58,13 @@ export async function createTableView(data: {
 
 export async function updateTableView(
   id: string,
-  data: { name?: string; config?: unknown },
+  data: { name?: string; config?: ArticlesViewConfig },
 ): Promise<DbTableView> {
   return db().tableView.update({
     where: { id },
     data: {
       ...(data.name !== undefined ? { name: data.name } : {}),
-      ...(data.config !== undefined ? { config: data.config as object } : {}),
+      ...(data.config !== undefined ? { config: toJson(data.config) } : {}),
     },
     select: TABLE_VIEW_SELECT,
   });

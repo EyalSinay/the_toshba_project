@@ -1,9 +1,10 @@
+import type { ContentNode } from '@/domain/content/document';
 import type { ImageStatusMap } from '@/lib/image-status-map';
 import { ContentRenderer } from './content-renderer';
 
 interface ComparedVersion {
   title: string;
-  content: unknown;
+  content: ContentNode;
   isOwner: boolean;
   imageStatuses: ImageStatusMap;
 }

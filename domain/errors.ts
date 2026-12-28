@@ -1,10 +1,12 @@
+import type { JsonObject } from '@/domain/json';
+
 export type AppErrorKind =
   'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'BAD_REQUEST' | 'VALIDATION_ERROR' | 'CONFLICT';
 
 export interface AppErrorOptions {
   /** API error code; defaults to the kind. */
   code?: string;
-  details?: Record<string, unknown>;
+  details?: JsonObject;
 }
 
 /**
@@ -15,7 +17,7 @@ export interface AppErrorOptions {
 export class AppError extends Error {
   readonly kind: AppErrorKind;
   readonly code: string;
-  readonly details?: Record<string, unknown>;
+  readonly details?: JsonObject;
 
   constructor(kind: AppErrorKind, message: string, options: AppErrorOptions = {}) {
     super(message);
@@ -32,7 +34,7 @@ export const forbidden = (message = 'אין לך הרשאה לבצע פעולה 
   new AppError('FORBIDDEN', message);
 export const notFound = (message = 'הפריט לא נמצא') => new AppError('NOT_FOUND', message);
 export const badRequest = (message: string) => new AppError('BAD_REQUEST', message);
-export const invalid = (message: string, details?: Record<string, unknown>) =>
+export const invalid = (message: string, details?: JsonObject) =>
   new AppError('VALIDATION_ERROR', message, { details });
 export const conflict = (message: string, options?: AppErrorOptions) =>
   new AppError('CONFLICT', message, options);

@@ -61,7 +61,6 @@ describe('the snapshot of a text', () => {
 
   it('is empty for a document that was never written', () => {
     expect(snapshotOfContent({}, SOURCES).topicsSnapshot).toEqual([]);
-    expect(snapshotOfContent(null, SOURCES).sourcesSnapshot).toEqual([]);
   });
 
   it('separates what is in the text from what is only attached', () => {

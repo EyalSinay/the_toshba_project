@@ -34,8 +34,8 @@ export default async function PrintListPrintPage({ params }: { params: Promise<{
     articles.map(async ({ id: articleId, title, currentRevision }) => ({
       id: articleId,
       title,
-      content: currentRevision?.content,
-      imageStatuses: await getImageStatusMap(currentRevision?.content),
+      content: currentRevision?.content ?? {},
+      imageStatuses: await getImageStatusMap(currentRevision?.content ?? {}),
       opinions: settings.includeClusters
         ? await listResponsesByArticle(articleId, viewer.id, { limit: MAX_OPINIONS_PER_ARTICLE })
         : [],

@@ -110,6 +110,12 @@ The system MUST follow a layered architecture:
 
 If a file becomes large → split it
 
+### Types
+
+- Never use `any`
+- Use `unknown` only for input that has not been checked yet, for a caught error, and for a result nobody uses. When the reason is not clear from the code, say it in a comment
+- JSON columns get their type in the repository, through `db/json.ts`. Values with unknown fields use `JsonObject` from `domain/json.ts`
+
 ---
 
 # 🗺 Spec Map — read the file for the part you touch

@@ -1,3 +1,5 @@
+import type { JsonObject } from '@/domain/json';
+
 /**
  * A cited stretch of text: from a word in one source to a word in the same or
  * a later source of the same book. Word indexes are 0-based, into the source's
@@ -37,19 +39,30 @@ export function toCitationRange(range: CitationRange): CitationRange {
 }
 
 /** Reads the range off a citation node, or null for a missing source. */
-export function readCitationRange(attrs: Record<string, unknown>): CitationRange | null {
-  if (attrs.missingText) return null;
-  const isRange =
-    typeof attrs.startSourceId === 'string' &&
-    typeof attrs.endSourceId === 'string' &&
-    [
-      attrs.bookIndex,
-      attrs.startSourceIndex,
-      attrs.startWordIndex,
-      attrs.endSourceIndex,
-      attrs.endWordIndex,
-    ].every((value) => typeof value === 'number');
-  return isRange ? toCitationRange(attrs as unknown as CitationRange) : null;
+export function readCitationRange(attrs: JsonObject): CitationRange | null {
+  const { bookIndex, startSourceId, startSourceIndex, startWordIndex } = attrs;
+  const { missingText, endSourceId, endSourceIndex, endWordIndex } = attrs;
+  if (
+    missingText ||
+    typeof bookIndex !== 'number' ||
+    typeof startSourceId !== 'string' ||
+    typeof startSourceIndex !== 'number' ||
+    typeof startWordIndex !== 'number' ||
+    typeof endSourceId !== 'string' ||
+    typeof endSourceIndex !== 'number' ||
+    typeof endWordIndex !== 'number'
+  ) {
+    return null;
+  }
+  return {
+    bookIndex,
+    startSourceId,
+    startSourceIndex,
+    startWordIndex,
+    endSourceId,
+    endSourceIndex,
+    endWordIndex,
+  };
 }
 
 export function rangeIncludesWord(
@@ -66,7 +79,7 @@ export function rangeIncludesWord(
  * The [n] of each citation, given their attributes in document order. A
  * repeated range keeps its first number; a missing source always gets its own.
  */
-export function numberCitations(citations: Array<Record<string, unknown>>): number[] {
+export function numberCitations(citations: JsonObject[]): number[] {
   const numberByKey = new Map<string, number>();
   let last = 0;
   return citations.map((attrs) => {

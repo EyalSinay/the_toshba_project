@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import type { ContentNode } from '@/domain/content/document';
 import {
   citationNumbersByKey,
   missingSourceNotes,
@@ -15,8 +16,8 @@ import { SourceTooltip } from './source-tooltip';
 export type RemoveEntry = (kind: keyof Snapshot, id: string) => void;
 
 interface ContentSidebarProps {
-  content: unknown;
-  snapshot: { [K in keyof Snapshot]?: unknown };
+  content: ContentNode;
+  snapshot: Snapshot;
   /** Given in an editor only. */
   onRemove?: RemoveEntry;
 }

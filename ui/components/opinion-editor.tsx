@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import type { ContentNode } from '@/domain/content/document';
 import { useAutoSave } from '@/ui/hooks/use-auto-save';
 import { useBeforeUnload } from '@/ui/hooks/use-before-unload';
 import { useDocumentEditor } from '@/ui/hooks/use-document-editor';
@@ -13,7 +14,7 @@ import { DocumentEditor } from './tiptap-editor/document-editor';
 
 interface OpinionEditorProps {
   responseId: string;
-  initialContent: unknown;
+  initialContent: ContentNode;
   initialClusterId: string;
   isPublished: boolean;
   articlePath: string;
