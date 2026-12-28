@@ -31,6 +31,13 @@ const triggers = async (state) => {
   for (const table of TABLES) await pool.query(`ALTER TABLE "${table}" ${state} TRIGGER USER`);
 };
 
+for (const table of [...TABLES, 'ExportChange']) {
+  await pool.query(`ALTER TABLE "${table}" SET (autovacuum_enabled = false)`);
+}
+await pool.query("ALTER SYSTEM SET max_wal_size = '16GB'");
+await pool.query("ALTER SYSTEM SET checkpoint_timeout = '30min'");
+await pool.query('SELECT pg_reload_conf()');
+
 async function save(n) {
   const client = await pool.connect();
   const start = performance.now();
@@ -63,28 +70,41 @@ async function run(users, ms) {
   return times;
 }
 
-const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 const results = { DISABLE: { one: [], many: [] }, ENABLE: { one: [], many: [] } };
 await run(20, 3000); // warm-up
-for (let round = 0; round < 4; round++) {
+const ROUNDS = 24;
+for (let round = 0; round < ROUNDS; round++) {
   const order = round % 2 ? ['ENABLE', 'DISABLE'] : ['DISABLE', 'ENABLE'];
   for (const state of order) {
     await triggers(state);
-    results[state].one.push(average(await run(1, 3000)));
-    results[state].many.push((await run(20, 4000)).length / 4);
+    await run(20, 50); // the first saves plan their queries again
+    results[state].one.push(median(await run(1, 400)));
+    results[state].many.push((await run(20, 700)).length / 0.7);
   }
 }
-const marked = await pool.query('SELECT count(*)::int AS n FROM "ExportChange"');
 for (const [state, { one, many }] of Object.entries(results)) {
   console.log(
     state,
     'ms per save:',
-    average(one).toFixed(2),
-    one.map((x) => x.toFixed(2)).join(' '),
+    median(one).toFixed(2),
     '| saves per second:',
-    Math.round(average(many)),
-    many.map(Math.round).join(' '),
+    Math.round(median(many)),
   );
 }
-console.log('items in the log:', marked.rows[0].n);
+const ratios = (key) =>
+  results.ENABLE[key].map((x, n) => x / results.DISABLE[key][n]).sort((a, b) => a - b);
+for (const key of ['one', 'many']) {
+  const list = ratios(key);
+  console.log(
+    'ratio',
+    key,
+    'median',
+    median(list).toFixed(3),
+    'quartiles',
+    list[6].toFixed(3),
+    list[17].toFixed(3),
+    'per save',
+  );
+}
 await pool.end();
