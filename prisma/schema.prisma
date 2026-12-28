@@ -476,3 +476,29 @@ model Notification {
   @@index([userId, createdAt])
   @@index([entityType, entityId])
 }
+
+// ─── ExportChange ────────────────────────────────────────
+
+enum ExportEntityType {
+  Article
+  Revision
+  Opinion
+  Cluster
+  Topic
+  Sage
+  PrintList
+  SourceBook
+}
+
+/// When each exported item last changed, or when who may see it did. The row
+/// stays after the item is deleted. Written only by database triggers, which
+/// Prisma cannot describe: see the end of the 20261228150000_init migration.
+model ExportChange {
+  entityType ExportEntityType
+  /// The item's id. A book has none, so for SourceBook it is the book's name.
+  entityId   String
+  changedAt  DateTime
+
+  @@id([entityType, entityId])
+  @@index([changedAt])
+}

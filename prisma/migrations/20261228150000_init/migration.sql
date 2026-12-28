@@ -22,6 +22,9 @@ CREATE TYPE "VerificationRequestStatus" AS ENUM ('Pending', 'Approved', 'Rejecte
 -- CreateEnum
 CREATE TYPE "MinorChangeRequestStatus" AS ENUM ('Pending', 'Approved', 'Rejected');
 
+-- CreateEnum
+CREATE TYPE "ExportEntityType" AS ENUM ('Article', 'Revision', 'Opinion', 'Cluster', 'Topic', 'Sage', 'PrintList', 'SourceBook');
+
 -- CreateTable
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,
@@ -286,6 +289,15 @@ CREATE TABLE "Notification" (
     CONSTRAINT "Notification_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "ExportChange" (
+    "entityType" "ExportEntityType" NOT NULL,
+    "entityId" TEXT NOT NULL,
+    "changedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ExportChange_pkey" PRIMARY KEY ("entityType","entityId")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
 
@@ -451,6 +463,9 @@ CREATE INDEX "Notification_userId_createdAt_idx" ON "Notification"("userId", "cr
 -- CreateIndex
 CREATE INDEX "Notification_entityType_entityId_idx" ON "Notification"("entityType", "entityId");
 
+-- CreateIndex
+CREATE INDEX "ExportChange_changedAt_idx" ON "ExportChange"("changedAt");
+
 -- AddForeignKey
 ALTER TABLE "Article" ADD CONSTRAINT "Article_currentRevisionId_fkey" FOREIGN KEY ("currentRevisionId") REFERENCES "ArticleRevision"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
 
@@ -570,3 +585,137 @@ CREATE INDEX "ArticleSnapshot_sagesSnapshot_gin"
 CREATE UNIQUE INDEX "ArticleRevision_active_per_user_per_article_unique"
   ON "ArticleRevision" ("articleId", "createdByUserId")
   WHERE "status" IN ('Draft', 'Pending') AND "articleId" IS NOT NULL;
+
+-- ── The export change log ────────────────────────────────────────────
+-- Prisma can't describe functions and triggers. They keep "ExportChange", which
+-- answers "what changed since" for the export API: spec/local-workspace.md.
+-- Triggers and not application code, so that no way of writing is missed.
+
+-- Everything a transaction writes gets the same time, its start. So an item is
+-- written once however many of its rows a save touches: the WHERE skips the rest.
+-- The fixed order keeps two transactions from waiting for each other. All the
+-- functions are in plpgsql, which keeps the plan of a query between calls.
+CREATE FUNCTION "markExported"("type" "ExportEntityType", "ids" TEXT[]) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO "ExportChange" ("entityType", "entityId", "changedAt")
+  SELECT "type", "id", transaction_timestamp() AT TIME ZONE 'UTC'
+  FROM (SELECT DISTINCT unnest("ids") AS "id" ORDER BY 1) AS "items"
+  ON CONFLICT ("entityType", "entityId") DO UPDATE SET "changedAt" = EXCLUDED."changedAt"
+  WHERE "ExportChange"."changedAt" < EXCLUDED."changedAt";
+END $$;
+
+-- For a table whose rows are items themselves. The argument is the item's type.
+CREATE FUNCTION "logExportedRow"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM "markExported"(TG_ARGV[0]::"ExportEntityType", ARRAY[COALESCE(NEW."id", OLD."id")]);
+  RETURN NULL;
+END $$;
+
+-- An article shows its current revision, so it changes together with it.
+CREATE FUNCTION "markRevision"("revisionId" TEXT) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE "currentOf" TEXT;
+BEGIN
+  PERFORM "markExported"('Revision', ARRAY["revisionId"]);
+  SELECT a."id" INTO "currentOf" FROM "Article" a WHERE a."currentRevisionId" = "revisionId";
+  IF FOUND THEN PERFORM "markExported"('Article', ARRAY["currentOf"]); END IF;
+END $$;
+
+CREATE FUNCTION "logRevision"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM "markRevision"(COALESCE(NEW."id", OLD."id"));
+  RETURN NULL;
+END $$;
+
+-- For the tables that belong to a revision.
+CREATE FUNCTION "logRevisionPart"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM "markRevision"(COALESCE(NEW."revisionId", OLD."revisionId"));
+  RETURN NULL;
+END $$;
+
+-- A new snapshot belongs to nothing yet, and a deleted one goes with its
+-- revision, so only an update matters.
+CREATE FUNCTION "logSnapshot"() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE "owner" TEXT;
+BEGIN
+  SELECT r."id" INTO "owner" FROM "ArticleRevision" r WHERE r."snapshotId" = NEW."id";
+  IF FOUND THEN PERFORM "markRevision"("owner"); END IF;
+  SELECT a."id" INTO "owner" FROM "Article" a WHERE a."snapshotId" = NEW."id";
+  IF FOUND THEN PERFORM "markExported"('Article', ARRAY["owner"]); END IF;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION "logOpinionAgreement"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM "markExported"('Opinion', ARRAY[COALESCE(NEW."responseId", OLD."responseId")]);
+  RETURN NULL;
+END $$;
+
+-- Who may see an opinion depends on its cluster. These run once per statement,
+-- so a long access list doesn't go over the cluster's opinions again and again.
+CREATE FUNCTION "markClusters"("clusterIds" TEXT[]) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM "markExported"('Cluster', "clusterIds");
+  PERFORM "markExported"('Opinion', ARRAY(
+    SELECT o."id" FROM "OpinionResponse" o WHERE o."clusterId" = ANY("clusterIds")));
+END $$;
+
+CREATE FUNCTION "logClusters"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM "markClusters"(ARRAY(SELECT "id" FROM "changed"));
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION "logClusterAccess"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM "markClusters"(ARRAY(SELECT "clusterId" FROM "changed"));
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION "logSourceBooks"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM "markExported"('SourceBook', ARRAY(SELECT DISTINCT "book" FROM "changed"));
+  RETURN NULL;
+END $$;
+
+CREATE TRIGGER "exportLog" AFTER INSERT OR UPDATE OR DELETE ON "Article"
+  FOR EACH ROW EXECUTE FUNCTION "logExportedRow"('Article');
+CREATE TRIGGER "exportLog" AFTER INSERT OR UPDATE OR DELETE ON "ArticleRevision"
+  FOR EACH ROW EXECUTE FUNCTION "logRevision"();
+CREATE TRIGGER "exportLog" AFTER UPDATE ON "ArticleSnapshot"
+  FOR EACH ROW EXECUTE FUNCTION "logSnapshot"();
+CREATE TRIGGER "exportLog" AFTER INSERT OR UPDATE OR DELETE ON "Agreement"
+  FOR EACH ROW EXECUTE FUNCTION "logRevisionPart"();
+CREATE TRIGGER "exportLog" AFTER INSERT OR UPDATE OR DELETE ON "Image"
+  FOR EACH ROW EXECUTE FUNCTION "logRevisionPart"();
+CREATE TRIGGER "exportLog" AFTER INSERT OR UPDATE OR DELETE ON "OpinionResponse"
+  FOR EACH ROW EXECUTE FUNCTION "logExportedRow"('Opinion');
+CREATE TRIGGER "exportLog" AFTER INSERT OR UPDATE OR DELETE ON "OpinionAgreement"
+  FOR EACH ROW EXECUTE FUNCTION "logOpinionAgreement"();
+CREATE TRIGGER "exportLog" AFTER INSERT OR UPDATE OR DELETE ON "Topic"
+  FOR EACH ROW EXECUTE FUNCTION "logExportedRow"('Topic');
+CREATE TRIGGER "exportLog" AFTER INSERT OR UPDATE OR DELETE ON "Sage"
+  FOR EACH ROW EXECUTE FUNCTION "logExportedRow"('Sage');
+CREATE TRIGGER "exportLog" AFTER INSERT OR UPDATE OR DELETE ON "PrintList"
+  FOR EACH ROW EXECUTE FUNCTION "logExportedRow"('PrintList');
+
+-- PostgreSQL allows only one event in a trigger that reads the changed rows.
+CREATE TRIGGER "exportLogInsert" AFTER INSERT ON "OpinionCluster" REFERENCING NEW TABLE AS "changed"
+  FOR EACH STATEMENT EXECUTE FUNCTION "logClusters"();
+CREATE TRIGGER "exportLogUpdate" AFTER UPDATE ON "OpinionCluster" REFERENCING NEW TABLE AS "changed"
+  FOR EACH STATEMENT EXECUTE FUNCTION "logClusters"();
+CREATE TRIGGER "exportLogDelete" AFTER DELETE ON "OpinionCluster" REFERENCING OLD TABLE AS "changed"
+  FOR EACH STATEMENT EXECUTE FUNCTION "logClusters"();
+CREATE TRIGGER "exportLogInsert" AFTER INSERT ON "OpinionClusterAccess" REFERENCING NEW TABLE AS "changed"
+  FOR EACH STATEMENT EXECUTE FUNCTION "logClusterAccess"();
+CREATE TRIGGER "exportLogUpdate" AFTER UPDATE ON "OpinionClusterAccess" REFERENCING NEW TABLE AS "changed"
+  FOR EACH STATEMENT EXECUTE FUNCTION "logClusterAccess"();
+CREATE TRIGGER "exportLogDelete" AFTER DELETE ON "OpinionClusterAccess" REFERENCING OLD TABLE AS "changed"
+  FOR EACH STATEMENT EXECUTE FUNCTION "logClusterAccess"();
+CREATE TRIGGER "exportLogInsert" AFTER INSERT ON "Source" REFERENCING NEW TABLE AS "changed"
+  FOR EACH STATEMENT EXECUTE FUNCTION "logSourceBooks"();
+CREATE TRIGGER "exportLogUpdate" AFTER UPDATE ON "Source" REFERENCING NEW TABLE AS "changed"
+  FOR EACH STATEMENT EXECUTE FUNCTION "logSourceBooks"();
+CREATE TRIGGER "exportLogDelete" AFTER DELETE ON "Source" REFERENCING OLD TABLE AS "changed"
+  FOR EACH STATEMENT EXECUTE FUNCTION "logSourceBooks"();
