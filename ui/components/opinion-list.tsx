@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { agreementCountLabel } from '@/domain/labels';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
 import { useAction } from '@/ui/hooks/use-action';
 import { useDismiss } from '@/ui/hooks/use-dismiss';
@@ -21,6 +22,7 @@ interface Opinion {
   published: boolean;
   user: { name: string };
   cluster: { id: string; title: string };
+  _count: { agreements: number };
 }
 
 interface OpinionListProps {
@@ -186,6 +188,11 @@ function OpinionCard({ opinion, path, isAuthor, isOutdated }: OpinionCardProps) 
         isOwner={isAuthor}
         imageStatuses={{}}
       />
+      {opinion._count.agreements > 0 && (
+        <p className="mt-2 text-xs text-gray-600">
+          {agreementCountLabel(opinion._count.agreements)}
+        </p>
+      )}
       {isOutdated && <OutdatedNote revisionId={opinion.savedAtRevisionId} />}
     </article>
   );

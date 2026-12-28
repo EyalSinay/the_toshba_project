@@ -8,6 +8,10 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
   Admin: 'מנהל מערכת',
 };
 
+export function agreementCountLabel(count: number): string {
+  return count === 1 ? 'הסכמה אחת' : `${count} הסכמות`;
+}
+
 export const IMAGE_STATUS_LABELS: Record<ImageStatus, string> = {
   PendingApproval: 'ממתין לאישור',
   Approved: 'אושר',

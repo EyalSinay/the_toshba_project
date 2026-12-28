@@ -72,6 +72,7 @@ model User {
   ownedClusters               OpinionCluster[]       @relation("ClusterOwner")
   clusterAccess               OpinionClusterAccess[]
   opinionResponses            OpinionResponse[]
+  opinionAgreements           OpinionAgreement[]
   printLists                  PrintList[]
   sentVerificationRequests    VerificationRequest[]  @relation("VerificationRequester")
   receivedVerificationReqs    VerificationRequest[]  @relation("VerificationVerifier")
@@ -109,17 +110,17 @@ model ArticleSnapshot {
 // ─── Article ─────────────────────────────────────────────
 
 model Article {
-  id                String   @id @default(cuid())
-  title             String
-  slug              String   @unique
-  currentRevisionId String?  @unique
-  snapshotId        String?  @unique
-  createdByUserId   String
-  createdAt         DateTime @default(now())
+  id                  String   @id @default(cuid())
+  title               String
+  slug                String   @unique
+  currentRevisionId   String?  @unique
+  snapshotId          String?  @unique
+  createdByUserId     String
+  createdAt           DateTime @default(now())
   // Bumped manually whenever a new revision becomes the current one
   // (full approval or approved minor change). NOT @updatedAt — we want
   // the timestamp to track approved snapshot swaps, not every row write.
-  updatedAt         DateTime @default(now())
+  updatedAt           DateTime @default(now())
   // Denormalized sort keys for the /articles list. Composite ordering is
   // (minBookIndex, minStartSourceIndex) ASC NULLS LAST. Computed at snapshot
   // swap time from the snapshot's range entries: minBookIndex = min over all
@@ -153,25 +154,25 @@ model ArticleRevision {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
-  article             Article?             @relation("ArticleRevisions", fields: [articleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  currentOfArticle    Article?             @relation("CurrentRevision")
-  snapshot            ArticleSnapshot      @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
-  createdBy           User                 @relation(fields: [createdByUserId], references: [id])
-  agreements           Agreement[]
-  images               Image[]
-  missingSources       MissingSources[]
-  minorChangeRequests  MinorChangeRequest[]
-  savedOpinionResponses OpinionResponse[]   @relation("OpinionResponseSavedAt")
+  article               Article?             @relation("ArticleRevisions", fields: [articleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  currentOfArticle      Article?             @relation("CurrentRevision")
+  snapshot              ArticleSnapshot      @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  createdBy             User                 @relation(fields: [createdByUserId], references: [id])
+  agreements            Agreement[]
+  images                Image[]
+  missingSources        MissingSources[]
+  minorChangeRequests   MinorChangeRequest[]
+  savedOpinionResponses OpinionResponse[]    @relation("OpinionResponseSavedAt")
+  // NOTE: a partial unique index "ArticleRevision_active_per_user_per_article_unique"
+  // on (articleId, createdByUserId) WHERE status IN ('Draft','Pending') AND articleId IS NOT NULL
+  // is created via the 20260503211025 migration. Prisma cannot express partial unique
+  // indexes declaratively, so do not delete that index when running migrate dev.
 
   @@index([articleId])
   @@index([status])
   @@index([createdByUserId])
   @@index([createdAt])
   @@index([articleId, status])
-  // NOTE: a partial unique index "ArticleRevision_active_per_user_per_article_unique"
-  // on (articleId, createdByUserId) WHERE status IN ('Draft','Pending') AND articleId IS NOT NULL
-  // is created via the 20260503211025 migration. Prisma cannot express partial unique
-  // indexes declaratively, so do not delete that index when running migrate dev.
 }
 
 // ─── Source (predefined lookup table) ────────────────────
@@ -308,14 +309,28 @@ model OpinionResponse {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  cluster         OpinionCluster  @relation(fields: [clusterId], references: [id], onDelete: Cascade)
-  article         Article         @relation(fields: [articleId], references: [id])
-  savedAtRevision ArticleRevision @relation("OpinionResponseSavedAt", fields: [savedAtRevisionId], references: [id])
-  user            User            @relation(fields: [userId], references: [id])
+  cluster         OpinionCluster     @relation(fields: [clusterId], references: [id], onDelete: Cascade)
+  article         Article            @relation(fields: [articleId], references: [id])
+  savedAtRevision ArticleRevision    @relation("OpinionResponseSavedAt", fields: [savedAtRevisionId], references: [id])
+  user            User               @relation(fields: [userId], references: [id])
+  agreements      OpinionAgreement[]
 
   @@index([clusterId])
   @@index([articleId])
   @@index([savedAtRevisionId])
+  @@index([userId])
+}
+
+model OpinionAgreement {
+  id         String   @id @default(cuid())
+  responseId String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  response OpinionResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  user     User            @relation(fields: [userId], references: [id])
+
+  @@unique([responseId, userId])
   @@index([userId])
 }
 

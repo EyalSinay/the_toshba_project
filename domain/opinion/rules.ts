@@ -1,4 +1,4 @@
-import type { DomainCluster, DomainOpinionResponse, Result } from '../types';
+import type { DomainCluster, DomainOpinionResponse, DomainUser, Result } from '../types';
 import { ok, fail } from '../types';
 
 export function canEditResponse(response: DomainOpinionResponse, userId: string): Result {
@@ -11,6 +11,17 @@ export function canEditResponse(response: DomainOpinionResponse, userId: string)
 export function canDeleteResponse(response: DomainOpinionResponse, userId: string): Result {
   if (response.userId !== userId) {
     return fail('רק כותב תגובת הדעה יכול למחוק אותה');
+  }
+  return ok();
+}
+
+/** Whether the user may see the opinion at all is checked when it is loaded. */
+export function canAgreeWithResponse(user: DomainUser, response: DomainOpinionResponse): Result {
+  if (user.status !== 'VerifiedUser') {
+    return fail('רק משתמשים מאומתים יכולים להסכים לדעה');
+  }
+  if (response.userId === user.id) {
+    return fail('לא ניתן להסכים לדעה שלך');
   }
   return ok();
 }

@@ -13,6 +13,7 @@ interface OpinionViewActionsProps {
   responseId: string;
   isPublished: boolean;
   clusterVisibility: ClusterVisibility;
+  hasAgreements: boolean;
   /** An author who isn't verified may only hide or delete the opinion. */
   canWrite: boolean;
   editPath: string;
@@ -23,6 +24,7 @@ export function OpinionViewActions({
   responseId,
   isPublished,
   clusterVisibility,
+  hasAgreements,
   canWrite,
   editPath,
   articlePath,
@@ -30,6 +32,7 @@ export function OpinionViewActions({
   const router = useRouter();
   const [warning, setWarning] = useState(false);
   const { pending, error, run } = useAction();
+  const hidesFromOthers = isPublished && clusterVisibility !== 'Private';
 
   const setPublished = (published: boolean) =>
     run(() => api(`/api/opinions/${responseId}`, { method: 'PATCH', body: { published } }));
@@ -61,9 +64,7 @@ export function OpinionViewActions({
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() =>
-            isPublished && clusterVisibility !== 'Private' ? setWarning(true) : void edit()
-          }
+          onClick={() => (hidesFromOthers || hasAgreements ? setWarning(true) : void edit())}
           disabled={pending}
         >
           עריכה
@@ -85,8 +86,13 @@ export function OpinionViewActions({
           { label: 'ביטול', onClick: () => setWarning(false), variant: 'secondary' },
         ]}
       >
-        כאשר אתה עובר למצב עריכה, הדעה הזו תהיה מוסתרת מהקהילה, עד לאחר שתסיים לערוך, תצא ממצב
-        עריכה, ותאשר פרסום
+        {hidesFromOthers && (
+          <p>
+            כאשר אתה עובר למצב עריכה, הדעה הזו תהיה מוסתרת מהקהילה, עד לאחר שתסיים לערוך, תצא ממצב
+            עריכה, ותאשר פרסום
+          </p>
+        )}
+        {hasAgreements && <p className="mt-2">שינוי בטקסט ימחק את ההסכמות שהדעה קיבלה.</p>}
       </ConfirmDialog>
     </div>
   );

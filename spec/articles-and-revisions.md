@@ -40,7 +40,7 @@ Fields:
 - articleId (nullable)
 - title
 - content (JSON)
-- status (Draft | Pending | Approved | Rejected)
+- status (Draft | Pending | Approved | Rejected | Obsolete)
 - createdByUserId
 - createdAt
 - updatedAt

@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { canEditResponse } from '@/domain/opinion/rules';
 import { canContribute } from '@/domain/permissions/rules';
 import { assertAllowed, type DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
-import { lockUser } from '@/db/locks';
+import { lockOpinionResponse, lockUser } from '@/db/locks';
+import { deleteAgreementsByResponse } from '@/db/opinion-agreement-repository';
 import { updateResponseFields, type DbOpinionResponse } from '@/db/opinion-repository';
 import { withTransaction } from '@/db/prisma';
 import { assertOwnTargetCluster, loadCurrentRevisionId, loadVisibleResponse } from './_load';
@@ -28,11 +30,16 @@ export async function updateOpinionResponse({
 
   return withTransaction(async () => {
     await lockUser(user.id);
+    await lockOpinionResponse(responseId);
     const response = await loadVisibleResponse(responseId, user.id);
     assertAllowed(canEditResponse(response, user.id));
 
     const movesCluster = clusterId !== undefined && clusterId !== response.clusterId;
     if (movesCluster) await assertOwnTargetCluster(clusterId, user.id);
+
+    // An agreement was given to the text as it was.
+    const textChanges = content !== undefined && !isDeepStrictEqual(content, response.content);
+    const removedAgreements = textChanges ? await deleteAgreementsByResponse(responseId) : 0;
 
     const updated = await updateResponseFields(responseId, {
       content,
@@ -46,9 +53,10 @@ export async function updateOpinionResponse({
       entityType: 'OpinionResponse',
       entityId: responseId,
       userId: user.id,
-      ...(movesCluster
-        ? { metadata: { fromClusterId: response.clusterId, toClusterId: clusterId } }
-        : {}),
+      metadata: {
+        ...(movesCluster ? { fromClusterId: response.clusterId, toClusterId: clusterId } : {}),
+        ...(removedAgreements > 0 ? { removedAgreements } : {}),
+      },
     });
     return updated;
   });

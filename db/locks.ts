@@ -33,6 +33,10 @@ export async function lockUser(id: string): Promise<void> {
   await db().$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${id} FOR NO KEY UPDATE`;
 }
 
+export async function lockOpinionResponse(id: string): Promise<void> {
+  await db().$queryRaw`SELECT 1 FROM "OpinionResponse" WHERE "id" = ${id} FOR NO KEY UPDATE`;
+}
+
 export async function lockVerificationRequest(id: string): Promise<void> {
   await db().$queryRaw`SELECT 1 FROM "VerificationRequest" WHERE "id" = ${id} FOR NO KEY UPDATE`;
 }

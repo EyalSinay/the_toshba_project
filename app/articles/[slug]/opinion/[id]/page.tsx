@@ -11,6 +11,7 @@ import { getCurrentUser } from '@/lib/auth-utils';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
 import { ContentRenderer } from '@/ui/components/content-renderer';
 import { DocumentLayout } from '@/ui/components/document-layout';
+import { OpinionAgreements } from '@/ui/components/opinion-agreements';
 import { OpinionViewActions } from '@/ui/components/opinion-view-actions';
 import { OutdatedNote } from '@/ui/components/outdated-note';
 import { Page } from '@/ui/components/page';
@@ -58,6 +59,7 @@ export default async function OpinionPage({
             responseId={id}
             isPublished={response.published}
             clusterVisibility={response.cluster.visibility as ClusterVisibility}
+            hasAgreements={response._count.agreements > 0}
             canWrite={viewer.status === 'VerifiedUser'}
             editPath={`${articlePath}/opinion/${id}/edit`}
             articlePath={articlePath}
@@ -75,6 +77,7 @@ export default async function OpinionPage({
         <div className="card p-6 sm:p-8">
           <ContentRenderer content={response.content} isOwner={isAuthor} imageStatuses={{}} />
         </div>
+        <OpinionAgreements response={response} viewer={viewer} />
         {article.currentRevisionId && response.savedAtRevisionId !== article.currentRevisionId && (
           <OutdatedNote revisionId={response.savedAtRevisionId} />
         )}

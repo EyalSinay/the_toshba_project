@@ -25,6 +25,7 @@ export interface DbOpinionResponse {
   updatedAt: Date;
   user: { id: string; name: string };
   cluster: { id: string; title: string; visibility: string; ownerUserId: string };
+  _count: { agreements: number };
 }
 
 export interface DbClusterAccess {
@@ -59,6 +60,7 @@ const RESPONSE_SELECT = {
   updatedAt: true,
   user: { select: { id: true, name: true } },
   cluster: { select: { id: true, title: true, visibility: true, ownerUserId: true } },
+  _count: { select: { agreements: true } },
 } as const;
 
 const ACCESS_SELECT = {
