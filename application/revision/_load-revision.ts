@@ -1,4 +1,5 @@
 import { notFound } from '@/domain/errors';
+import { isRevisionVisible } from '@/domain/revision/visibility';
 import type { DomainRevision } from '@/domain/types';
 import { findRevisionById, type DbRevision } from '@/db/revision-repository';
 
@@ -13,9 +14,7 @@ export function assertRevisionVisible(
   revision: Pick<DbRevision, 'status' | 'createdByUserId'>,
   viewerId: string | null,
 ): void {
-  if (revision.status === 'Draft' && revision.createdByUserId !== viewerId) {
-    throw notFound('הגרסה לא נמצאה');
-  }
+  if (!isRevisionVisible(revision, viewerId)) throw notFound('הגרסה לא נמצאה');
 }
 
 export function toDomainRevision(revision: DbRevision): DomainRevision {

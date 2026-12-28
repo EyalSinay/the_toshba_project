@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ContentNode } from '../content/document';
-import { numberBlocks } from '../export/blocks';
+import { numberBlocks, withBlockNumbers } from '../export/blocks';
 import { toMarkdown, type MarkdownOptions } from '../export/markdown';
 
 const OPTIONS: MarkdownOptions = {
@@ -60,6 +60,12 @@ describe('blocks', () => {
     const numbers = [...numberBlocks(node('doc', p('א'), image, p('ב'))).values()];
     expect(numbers).toEqual([1, 2, 3]);
     expect(convert([p('א'), image, p('ב')])).toBe('א ^b1\n\nב ^b3\n');
+  });
+
+  it('hold the same numbers in the document itself', () => {
+    const numbered = withBlockNumbers(node('doc', p('א'), p(), node('blockquote', p('ב'))));
+    expect(numbered.content?.map(({ block }) => block)).toEqual([1, undefined, undefined]);
+    expect(numbered.content?.[2].content?.[0].block).toBe(2);
   });
 
   it('nest lists, and count from where the list starts', () => {

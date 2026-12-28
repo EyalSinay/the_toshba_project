@@ -1,4 +1,4 @@
-import { expect, login, test, USERS } from './helpers';
+import { expect, login, openAs, test, USERS } from './helpers';
 
 test('protected pages ask to sign in and then come back', async ({ page }) => {
   for (const path of ['/admin', '/drafts', '/notifications', '/revisions/some-id/edit']) {
@@ -76,4 +76,29 @@ test('an unknown address shows a page in Hebrew', async ({ page }) => {
   const response = await page.goto('/articles/no-such-article');
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'הדף לא נמצא' })).toBeVisible();
+});
+
+test('the export needs a format, and hides a draft from everyone but its author', async ({
+  page,
+  browser,
+}) => {
+  await login(page, USERS.author);
+  const created = await page.request.post('/api/revisions', { data: { title: 'טיוטה לייצוא' } });
+  const path = `/api/export/revisions/${(await created.json()).data.revisionId}`;
+  const reader = await openAs(browser, USERS.reader);
+
+  expect((await page.request.get('/api/export')).status()).toBe(400);
+  expect((await page.request.get(path)).status()).toBe(400);
+  expect((await reader.request.get(`${path}?format=markdown`)).status()).toBe(404);
+
+  const response = await page.request.get(`${path}?format=markdown`);
+  expect(response.headers()['content-type']).toContain('text/markdown');
+  expect(await response.text()).toContain('title: "טיוטה לייצוא"');
+  const headers = { 'If-None-Match': response.headers().etag };
+  expect((await page.request.get(`${path}?format=markdown`, { headers })).status()).toBe(304);
+
+  const list = await page.request.get('/api/export?format=markdown&since=2026-01-01T00:00:00Z');
+  const { data } = await list.json();
+  expect(data.exportVersion).toBe(1);
+  expect(data.datasetId).toBeTruthy();
 });

@@ -1,6 +1,7 @@
 import type { ContentNode } from '@/domain/content/document';
 import type { Prisma } from './generated/prisma/client';
 import { fromJson, toJson } from './json';
+import { visibleResponses } from './opinion-visibility';
 import { db } from './prisma';
 
 // ─── Types ──────────────────────────────────────────────
@@ -250,30 +251,8 @@ export async function listResponsesByArticle(
   opts: { cursor?: string; limit?: number } = {},
 ): Promise<DbOpinionResponse[]> {
   const limit = opts.limit ?? 50;
-  // Cluster visibility filter: Public OR cluster-owner OR (Shared AND access)
-  const clusterVisibility = viewerUserId
-    ? {
-        OR: [
-          { cluster: { visibility: 'Public' as const } },
-          { cluster: { ownerUserId: viewerUserId } },
-          {
-            cluster: {
-              visibility: 'Shared' as const,
-              access: { some: { userId: viewerUserId } },
-            },
-          },
-        ],
-      }
-    : { cluster: { visibility: 'Public' as const } };
-
-  // Publication filter: published responses are visible per cluster rules;
-  // unpublished responses are visible only to their author.
-  const publicationFilter = viewerUserId
-    ? { OR: [{ published: true }, { userId: viewerUserId }] }
-    : { published: true };
-
   const rows = await db().opinionResponse.findMany({
-    where: { articleId, AND: [clusterVisibility, publicationFilter] },
+    where: { articleId, ...visibleResponses(viewerUserId) },
     select: RESPONSE_SELECT,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,

@@ -23,3 +23,23 @@ export function numberBlocks(document: ContentNode): Map<ContentNode, number> {
   visit(document);
   return numbers;
 }
+
+export type NumberedNode = Omit<ContentNode, 'content'> & {
+  block?: number;
+  content?: NumberedNode[];
+};
+
+/** A copy of the document in which every block holds its number. */
+export function withBlockNumbers(document: ContentNode): NumberedNode {
+  const numbers = numberBlocks(document);
+  const copy = (node: ContentNode): NumberedNode => {
+    const { content, ...rest } = node;
+    const block = numbers.get(node);
+    return {
+      ...rest,
+      ...(block !== undefined ? { block } : {}),
+      ...(content ? { content: content.map(copy) } : {}),
+    };
+  };
+  return copy(document);
+}

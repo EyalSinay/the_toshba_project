@@ -26,11 +26,29 @@ export function canAgreeWithResponse(user: DomainUser, response: DomainOpinionRe
   return ok();
 }
 
-export function canViewCluster(cluster: DomainCluster, userId: string, hasAccess: boolean): Result {
+/** `hasAccess`: whether the cluster was shared with the viewer. */
+export function canViewCluster(
+  cluster: Pick<DomainCluster, 'visibility' | 'ownerUserId'>,
+  viewerId: string | null,
+  hasAccess: boolean,
+): Result {
   if (cluster.visibility === 'Public') return ok();
-  if (cluster.ownerUserId === userId) return ok();
+  if (cluster.ownerUserId === viewerId) return ok();
   if (cluster.visibility === 'Shared' && hasAccess) return ok();
   return fail('אין לך גישה למקבץ הזה');
+}
+
+/** An unpublished opinion is seen by its author only, and a published one follows its cluster. */
+export function canViewResponse(
+  response: Pick<DomainOpinionResponse, 'userId'> & {
+    published: boolean;
+    cluster: Pick<DomainCluster, 'visibility' | 'ownerUserId'>;
+  },
+  viewerId: string | null,
+  hasAccess: boolean,
+): boolean {
+  if (!response.published) return response.userId === viewerId;
+  return canViewCluster(response.cluster, viewerId, hasAccess).success;
 }
 
 export function canEditCluster(cluster: DomainCluster, userId: string): Result {
