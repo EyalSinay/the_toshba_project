@@ -103,7 +103,7 @@ model ArticleSnapshot {
   article  Article?
 
   // NOTE: GIN indexes on the three *Snapshot JSON columns are created via the
-  // 20260528103333_source_ranges migration. Prisma cannot express GIN expressions
+  // 20261228150000_init migration. Prisma cannot express GIN expressions
   // declaratively, so do not delete those indexes when running migrate dev.
 }
 
@@ -165,7 +165,7 @@ model ArticleRevision {
   savedOpinionResponses OpinionResponse[]    @relation("OpinionResponseSavedAt")
   // NOTE: a partial unique index "ArticleRevision_active_per_user_per_article_unique"
   // on (articleId, createdByUserId) WHERE status IN ('Draft','Pending') AND articleId IS NOT NULL
-  // is created via the 20260503211025 migration. Prisma cannot express partial unique
+  // is created via the 20261228150000_init migration. Prisma cannot express partial unique
   // indexes declaratively, so do not delete that index when running migrate dev.
 
   @@index([articleId])
