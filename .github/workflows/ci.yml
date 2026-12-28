@@ -126,6 +126,8 @@ jobs:
           for name in old new; do
             psql -v ON_ERROR_STOP=1 "$SERVER/${name}_db" -f .github/tmp/describe.sql > "/tmp/$name.txt"
           done
+          # Two names of the same PostgreSQL function.
+          sed -i 's/|now()$/|CURRENT_TIMESTAMP/' /tmp/old.txt /tmp/new.txt
           wc -l /tmp/old.txt /tmp/new.txt
           grep -cE '^(column|index|constraint|enum)' /tmp/new.txt
           grep -E '_gin|active_per_user' /tmp/new.txt
