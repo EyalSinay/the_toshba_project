@@ -3,7 +3,6 @@ import { z } from 'zod';
 export const PRINT_ORDERINGS = ['custom', 'creation', 'approval'] as const;
 
 export const printListSettingsSchema = z.object({
-  includeExplanations: z.boolean().optional(),
   includeClusters: z.boolean().optional(),
   articleIds: z.array(z.string().min(1).max(200)).max(500, 'ניתן לבחור עד 500 מאמרים').optional(),
   ordering: z.enum(PRINT_ORDERINGS).optional(),

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAction } from '@/ui/hooks/use-action';
 import { api } from '@/ui/lib/api';
-import { ConfirmDialog } from './confirm-dialog';
+import { DeleteDialog } from './delete-dialog';
 import { ErrorText } from './error-text';
 
 interface DeleteOpinionButtonProps {
@@ -37,22 +37,15 @@ export function DeleteOpinionButton({
         מחיקת הדעה
       </button>
       <ErrorText>{error}</ErrorText>
-      <ConfirmDialog
+      <DeleteDialog
         open={asking}
         onClose={() => setAsking(false)}
         title="מחיקת תגובת הדעה"
-        actions={[
-          {
-            label: pending ? 'מוחק…' : 'מחיקה',
-            onClick: () => void remove(),
-            variant: 'danger',
-            disabled: pending,
-          },
-          { label: 'ביטול', onClick: () => setAsking(false), variant: 'secondary' },
-        ]}
+        onDelete={() => void remove()}
+        pending={pending}
       >
         תגובת הדעה תימחק לצמיתות.
-      </ConfirmDialog>
+      </DeleteDialog>
     </>
   );
 }

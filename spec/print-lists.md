@@ -13,7 +13,6 @@ Fields:
 
 Configurable settings:
 
-- whether to include "explanation" paragraphs (not implemented: content has no such paragraphs yet, so the form does not offer it)
 - whether to include clusters (opinions)
 - which articles to include
 - ordering of articles: as chosen, by creation, or by last approval
