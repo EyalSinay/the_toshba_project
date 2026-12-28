@@ -139,6 +139,14 @@ export async function updateMinorChangeRequestStatus(
   );
 }
 
+/** Rejects the open requests of these revisions, if there are any. */
+export async function rejectPendingRequestsOfRevisions(revisionIds: string[]): Promise<void> {
+  await db().minorChangeRequest.updateMany({
+    where: { revisionId: { in: revisionIds }, status: 'Pending' },
+    data: { status: 'Rejected' },
+  });
+}
+
 export async function updateMinorChangeRequestContent(
   id: string,
   data: {

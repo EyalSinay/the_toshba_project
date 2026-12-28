@@ -22,14 +22,21 @@ const NOTIFICATION_SELECT = {
   createdAt: true,
 } as const;
 
-export async function createNotification(data: {
+interface NotificationInput {
   userId: string;
   type: string;
   entityType: string;
   entityId: string;
   message: string;
-}): Promise<void> {
-  await db().notification.create({ data });
+}
+
+export async function createNotification(notification: NotificationInput): Promise<void> {
+  await createNotifications([notification]);
+}
+
+/** Writes all the notifications in one query. */
+export async function createNotifications(notifications: NotificationInput[]): Promise<void> {
+  await db().notification.createMany({ data: notifications });
 }
 
 export async function listNotificationsByUser(

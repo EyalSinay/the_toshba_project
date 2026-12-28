@@ -2,7 +2,7 @@ import { canContribute } from '@/domain/permissions/rules';
 import { assertAllowed, type DomainUser } from '@/domain/types';
 import { createAuditLog } from '@/db/audit-log-repository';
 import { lockUser } from '@/db/locks';
-import { createNotification } from '@/db/notification-repository';
+import { createNotifications } from '@/db/notification-repository';
 import {
   addClusterAccess,
   listClusterAccessUsers,
@@ -30,20 +30,21 @@ export async function syncClusterAccess(
   // The owner always has access, so listing them would add nothing.
   const target = new Set(userIds.filter((id) => id !== owner.id));
 
-  for (const userId of current) {
-    if (!target.has(userId)) await removeClusterAccess(cluster.id, userId);
-  }
-  for (const userId of target) {
-    if (current.has(userId)) continue;
-    await addClusterAccess(cluster.id, userId);
-    await createNotification({
+  const removed = [...current].filter((id) => !target.has(id));
+  const added = [...target].filter((id) => !current.has(id));
+
+  if (removed.length > 0) await removeClusterAccess(cluster.id, removed);
+  if (added.length === 0) return;
+  await addClusterAccess(cluster.id, added);
+  await createNotifications(
+    added.map((userId) => ({
       userId,
       type: 'CLUSTER_SHARED',
       entityType: 'OpinionCluster',
       entityId: cluster.id,
       message: `שותף איתך מקבץ תגובות דעה חדש: "${cluster.title}"`,
-    });
-  }
+    })),
+  );
 }
 
 async function changeClusterAccess(
