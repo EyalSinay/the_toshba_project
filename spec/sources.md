@@ -43,7 +43,7 @@ A citation is a **range** — it points to one or more consecutive sources in th
 
 - Trigger: UI button or Shift+2. The two-pane picker opens.
 - **Right pane:** searchable list of sources. First click sets `start`; second click (in the same book, with `sourceIndex >= start.sourceIndex`) sets `end`. End is optional (single-source range). A "בחירה מחדש" button resets.
-- **Left pane:** the loaded text of the range, fetched from Sefaria by the server, for listed sources only, rendered as per-word `<span>`s with `data-source-id` / `data-source-index` / `data-word-index` attributes. The user drags to select a word range; mid-word DOM positions snap outward (whole-word atoms). "סימון הכול" / "ניקוי הסימון" buttons.
+- **Left pane:** the loaded text of the range, fetched from Sefaria by the server, for listed sources only, rendered as per-word `<span>`s with `data-source-id` / `data-source-index` / `data-word-index` attributes. The user drags to select a word range; mid-word DOM positions snap outward (whole-word atoms). The server turns Sefaria's HTML to plain text with exactly one space between words, and word indexes count those words, so a change to that conversion moves the focus of existing citations. "סימון הכול" / "ניקוי הסימון" buttons.
 - **Trim:** if the user picks sources A–E but selects words only in B and D, the final citation's range is trimmed to B–D automatically (driven by the word-selection endpoints).
 - Word selection is **required** before confirming.
 - On hover over a citation badge / sidebar entry: the tooltip loads the entire range and highlights the selected words.
