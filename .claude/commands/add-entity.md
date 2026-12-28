@@ -16,12 +16,12 @@ The entity to add: $ARGUMENTS
 - [ ] Run `npx prisma migrate dev --name add-<entity-name>`
 - [ ] Verify the migration looks correct
 
-### 3. Repository (`db/<entity>.repository.ts`)
+### 3. Repository (`db/<entity>-repository.ts`)
 - [ ] Create repository with CRUD operations
 - [ ] Map Prisma types to domain types
 - [ ] Add any specialized queries (e.g., findBySlug, findByStatus)
 
-### 4. Zod Schemas (`lib/validations/<entity>.ts`)
+### 4. Zod Schemas (in the route that uses them, or in `lib/request-schemas.ts` when shared)
 - [ ] Create Zod schemas for API input validation
 - [ ] Create schemas for create, update, and query params
 - [ ] Schemas should match domain types

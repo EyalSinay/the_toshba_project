@@ -16,13 +16,13 @@ Draft revisions are PRIVATE to their owner:
 Only verified users may:
 
 - create revisions
-- agree
+- agree with a revision or with an opinion
 - write responses
 - create and edit print lists
 
 Pending users:
 
-- read-only, except that they may withdraw what they wrote before (relevant after a verification was revoked): unpublish or delete an opinion, retract or delete a revision, and delete a minor change request on it, a pending image or a print list
+- read-only, except that they may withdraw what they wrote before (relevant after a verification was revoked): unpublish or delete an opinion, withdraw an agreement with an opinion, retract or delete a revision, and delete a minor change request on it, a pending image or a print list
 - request verification
 
 ## Role-based (hierarchical: Admin > Senior > Moderator > User)

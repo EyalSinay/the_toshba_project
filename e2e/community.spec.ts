@@ -66,8 +66,22 @@ test('an opinion is seen by others only after it is published', async ({ page, b
   await reader.goto(articlePath);
   await expect(reader.getByText('דעתי בנושא')).toBeVisible();
 
+  await reader.goto(opinionPath);
+  await reader.getByRole('button', { name: 'הסכמה', exact: true }).click();
+  await expect(reader.getByText('הסכמת לדעה הזאת')).toBeVisible();
+  await reader.getByRole('button', { name: 'ביטול ההסכמה' }).click();
+  await expect(reader.getByText('0 הסכמות')).toBeVisible();
+  await reader.getByRole('button', { name: 'הסכמה', exact: true }).click();
+  await expect(reader.getByText('הסכמה אחת')).toBeVisible();
+  await reader.goto(articlePath);
+  await expect(reader.getByText('הסכמה אחת')).toBeVisible();
+
   // Editing hides it again, after a warning.
+  await page.reload();
+  await expect(page.getByText('הסכמה אחת')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'הסכמה', exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'עריכה', exact: true }).click();
+  await expect(page.getByText('שינוי בטקסט ימחק את ההסכמות')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'מעבר לעריכה' }).click();
   await page.waitForURL('**/edit');
   expect((await reader.goto(opinionPath))?.status()).toBe(404);

@@ -14,6 +14,7 @@ import { SYSTEM_CONFIG } from '@/lib/config';
 import { formatHebrewDate } from '@/lib/hebrew-dates';
 import { revisionEditPath } from '@/lib/revision-paths';
 import { ActionButton } from './action-button';
+import { AgreementNames } from './agreement-names';
 import { ReviewActions } from './review-actions';
 
 interface PanelProps {
@@ -71,16 +72,7 @@ async function Agreements({ revision, viewer }: PanelProps) {
         {hasAgreed && <p className="text-sm text-green-800">הסכמת לגרסה הזאת ✓</p>}
         {isOwner && <p className="text-sm text-gray-600">לא ניתן להסכים לגרסה שלך</p>}
       </div>
-      {agreements.length > 0 && (
-        <details className="text-sm text-gray-700">
-          <summary>מי הסכים</summary>
-          <ul className="mt-1 list-inside list-disc">
-            {agreements.map(({ user }) => (
-              <li key={user.id}>{user.name}</li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <AgreementNames agreements={agreements} />
     </div>
   );
 }

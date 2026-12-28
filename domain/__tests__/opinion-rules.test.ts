@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  canAgreeWithResponse,
   canEditResponse,
   canDeleteResponse,
   canViewCluster,
@@ -27,6 +28,15 @@ function makeResponse(overrides: Partial<DomainOpinionResponse> = {}): DomainOpi
 }
 
 describe('opinion rules', () => {
+  it('lets verified users agree, but not with their own opinion', () => {
+    const reader = { id: 'reader', status: 'VerifiedUser', role: 'User' } as const;
+    expect(canAgreeWithResponse(reader, makeResponse()).success).toBe(true);
+    expect(canAgreeWithResponse(reader, makeResponse({ userId: 'reader' })).success).toBe(false);
+    expect(
+      canAgreeWithResponse({ ...reader, status: 'PendingVerification' }, makeResponse()).success,
+    ).toBe(false);
+  });
+
   describe('canEditResponse', () => {
     it('allows the response author', () => {
       expect(canEditResponse(makeResponse(), 'user-1')).toEqual({ success: true });

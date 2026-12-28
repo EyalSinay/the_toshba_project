@@ -69,7 +69,7 @@
 | `ArticleRevision` | הגרסה, וגם המאמר אם היא הגרסה הנוכחית שלו |
 | `ArticleSnapshot` | המאמר או הגרסה שה-snapshot שייך להם |
 | `Agreement`, `Image` | הגרסה, וגם המאמר אם היא הגרסה הנוכחית שלו |
-| `OpinionResponse` | הדעה |
+| `OpinionResponse`, `OpinionAgreement` | הדעה |
 | `OpinionCluster` | האשכול וכל הדעות שבו |
 | `OpinionClusterAccess` | האשכול וכל הדעות שבו |
 | `Topic`, `Sage`, `PrintList` | הפריט |

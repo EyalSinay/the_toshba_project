@@ -80,4 +80,20 @@ UI policy:
 - Owner-only **draft banner** on the response view page (`/articles/[slug]/opinion/[id]`): when the viewer is the author and the response is unpublished, render a yellow notice above the content explaining that the response is hidden from the community until published.
 - "Old revision" indicator (independent of publication): wherever an opinion response is displayed (the sidebar AND the view page), if `response.savedAtRevisionId !== article.currentRevisionId`, render a small muted line beneath the response: **"נכתב עבור מהדורה ישנה"** with the words "מהדורה ישנה" linking to `/revisions/[savedAtRevisionId]`. If `article.currentRevisionId` is unknown to the rendering context (e.g., null), the stale indicator is suppressed.
 
-Users may express agreement with responses.
+## Agreements
+
+A user may agree with a response. It is an expression of support only: there is no threshold, and it changes neither the article nor the order of the list.
+
+`OpinionAgreement`: id, responseId, userId, createdAt. One per user per response, deleted with the response.
+
+Rules:
+
+- only a verified user who may see the response can agree with it, and not with their own
+- an agreement can be withdrawn at any time while the response is visible to the user, also by a user who is no longer verified
+- an agreement belongs to the text it was given to:
+  - agreeing sends the `version` of the text on the page; if the response has changed since, it fails with 409 `CONFLICT` and asks to refresh
+  - a save that changes the content deletes all the agreements, in the same transaction. Unpublishing, publishing, moving to another cluster, saving the same content and merging topics or sages keep them
+  - if the response has agreements, the view-page Edit button also warns: **"שינוי בטקסט ימחק את ההסכמות שהדעה קיבלה."**
+- whoever may see the response sees the number of agreements and the names of those who agreed. The sidebar shows only the number
+- the author is notified of a new agreement, not of a withdrawn one
+- API: `POST /api/opinions/:id/agree` with `{ version? }`, and `DELETE` on the same path to withdraw
