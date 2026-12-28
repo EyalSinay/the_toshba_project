@@ -7,6 +7,7 @@ import { signOut, useSession } from 'next-auth/react';
 import { canApproveImage } from '@/domain/permissions/rules';
 import type { UserRole, UserStatus } from '@/domain/types';
 import { api } from '@/ui/lib/api';
+import { Logo } from './logo';
 import { NotificationBell } from './notification-bell';
 
 interface CurrentUser {
@@ -26,7 +27,11 @@ export function AppHeader() {
   return (
     <header className="no-print border-b border-gray-200 bg-white">
       <div className="mx-auto flex max-w-400 flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 sm:px-6">
-        <Link href="/articles" className="font-serif text-2xl font-bold text-blue-700">
+        <Link
+          href="/articles"
+          className="inline-flex items-center gap-2 font-serif text-2xl font-bold text-blue-700"
+        >
+          <Logo className="size-7" />
           תושב&quot;ע
         </Link>
 

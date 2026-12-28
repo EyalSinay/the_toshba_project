@@ -20,6 +20,10 @@ The palette is light only. There is no dark mode in the current phase.
 
 Color never carries the meaning alone. It always comes with text.
 
+### Logo
+
+A page of Talmud: a text with its commentaries around it. The drawing is in `ui/components/logo.tsx` for the header and in `app/icon.svg` for the browser tab. `app/favicon.ico` and `app/apple-icon.png` are made from it, so a change to the drawing is made in all four.
+
 ### Fonts
 
 - Heebo (`font-sans`) for the interface, Frank Ruhl Libre (`font-serif`) for article text and the site name
