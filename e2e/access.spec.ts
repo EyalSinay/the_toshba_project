@@ -1,40 +1,42 @@
-import { expect, login, PASSWORD, test, USERS } from './helpers';
+import { expect, login, test, USERS } from './helpers';
 
 test('protected pages ask to sign in and then come back', async ({ page }) => {
   for (const path of ['/admin', '/drafts', '/notifications', '/revisions/some-id/edit']) {
     await page.goto(path);
     await expect(page).toHaveURL(`/login?callbackUrl=${encodeURIComponent(path)}`);
   }
+});
+
+test('signing in goes through Google and comes back to the page', async ({ page }) => {
+  // Google itself is replaced: its answer here is only where the browser goes next.
+  let sent = new URLSearchParams();
+  await page.route('**/api/auth/signin/google?*', (route) => {
+    sent = new URLSearchParams(route.request().postData() ?? '');
+    return route.fulfill({ json: { url: '/articles' } });
+  });
   await page.goto('/drafts');
-  await page.getByLabel('אימייל').fill(USERS.author.email);
-  await page.getByLabel('סיסמה').fill(PASSWORD);
-  await page.getByRole('button', { name: 'התחברות', exact: true }).click();
+  await page.getByRole('button', { name: 'התחברות עם Google' }).click();
+  await expect(page).toHaveURL('/articles');
+  expect(sent.get('callbackUrl')).toBe('/drafts');
+});
+
+test('the login page never leads to another site', async ({ page }) => {
+  await login(page, USERS.reader);
+  await page.goto('/login?callbackUrl=/drafts');
   await expect(page).toHaveURL('/drafts');
-});
-
-test('signing in never leads to another site', async ({ page }) => {
   await page.goto('/login?callbackUrl=https://example.org/');
-  await page.getByLabel('אימייל').fill(USERS.author.email);
-  await page.getByLabel('סיסמה').fill(PASSWORD);
-  await page.getByRole('button', { name: 'התחברות', exact: true }).click();
   await expect(page).toHaveURL('/articles');
 });
 
-test('a wrong password is refused', async ({ page }) => {
-  await page.goto('/login');
-  await page.getByLabel('אימייל').fill(USERS.author.email);
-  await page.getByLabel('סיסמה').fill('not the password');
-  await page.getByRole('button', { name: 'התחברות', exact: true }).click();
-  await expect(page.getByText('אימייל או סיסמה שגויים')).toBeVisible();
+test('a refused sign-in is explained, and passwords are not accepted', async ({ page }) => {
+  await page.goto('/login?error=AccessDenied');
+  await expect(page.getByText('ההתחברות עם Google נדחתה')).toBeVisible();
+  const providers = await page.request.get('/api/auth/providers');
+  expect(Object.keys(await providers.json())).toEqual(['google']);
 });
 
-test('a new user can register, read, and ask for verification', async ({ page }) => {
-  await page.goto('/register');
-  await page.getByLabel('שם').fill('נרשמת חדשה');
-  await page.getByLabel('אימייל').fill(`registered-${Date.now()}@example.com`);
-  await page.getByLabel('סיסמה').fill(PASSWORD);
-  await page.getByRole('button', { name: 'הרשמה', exact: true }).click();
-  await expect(page).toHaveURL('/articles');
+test('an unverified user can read and ask for verification', async ({ page }) => {
+  await login(page, USERS.unverified);
   await expect(page.getByRole('button', { name: 'הצע מאמר חדש' })).toBeHidden();
   await page.getByRole('link', { name: 'בקשת אימות' }).click();
   await expect(page).toHaveURL('/verification/request');

@@ -10,7 +10,6 @@ export interface DbUser {
   role: UserRole;
 }
 
-// No password hash here: it is read only by the two auth lookups below.
 const USER_SELECT = {
   id: true,
   email: true,
@@ -23,45 +22,9 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/**
- * Emails are stored lowercase. The address as typed is tried first for
- * accounts created before that rule.
- */
-async function findByEmail<T>(email: string, find: (email: string) => Promise<T | null>) {
-  const typed = email.trim();
-  const normalized = normalizeEmail(email);
-  const exact = await find(typed);
-  if (exact || typed === normalized) return exact;
-  return find(normalized);
-}
-
+/** Emails are stored lowercase. */
 export async function findUserByEmail(email: string): Promise<DbUser | null> {
-  return findByEmail(email, (value) =>
-    db().user.findUnique({ where: { email: value }, select: USER_SELECT }),
-  );
-}
-
-export async function findCredentialsByEmail(
-  email: string,
-): Promise<(DbUser & { password: string | null }) | null> {
-  return findByEmail(email, (value) =>
-    db().user.findUnique({
-      where: { email: value },
-      select: { ...USER_SELECT, password: true },
-    }),
-  );
-}
-
-export async function findSessionUser(
-  id: string,
-): Promise<{ user: DbUser; hasPassword: boolean } | null> {
-  const row = await db().user.findUnique({
-    where: { id },
-    select: { ...USER_SELECT, password: true },
-  });
-  if (!row) return null;
-  const { password, ...user } = row;
-  return { user, hasPassword: password !== null };
+  return db().user.findUnique({ where: { email: normalizeEmail(email) }, select: USER_SELECT });
 }
 
 export async function findUserByGoogleId(googleId: string): Promise<DbUser | null> {
@@ -75,29 +38,23 @@ export async function findUserById(id: string): Promise<DbUser | null> {
 export async function createUser(data: {
   email: string;
   name: string;
-  password?: string;
   googleId?: string;
 }): Promise<DbUser> {
   return db().user.create({
     data: {
       email: normalizeEmail(data.email),
       name: data.name,
-      password: data.password ?? null,
       googleId: data.googleId ?? null,
     },
     select: USER_SELECT,
   });
 }
 
-/**
- * Links a Google identity that proved ownership of the email address. The
- * password goes with it: registration never verified the address, so whoever
- * set that password may not be its owner.
- */
+/** Links a Google identity that proved ownership of the email address. */
 export async function linkGoogleAccount(userId: string, googleId: string): Promise<DbUser> {
   return db().user.update({
     where: { id: userId },
-    data: { googleId, password: null },
+    data: { googleId },
     select: USER_SELECT,
   });
 }
@@ -137,6 +94,10 @@ export async function listUsers(opts: {
     take: opts.limit ?? 50,
     ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
   });
+}
+
+export async function adminExists(): Promise<boolean> {
+  return (await db().user.findFirst({ where: { role: 'Admin' }, select: { id: true } })) !== null;
 }
 
 export async function countUsers(): Promise<number> {

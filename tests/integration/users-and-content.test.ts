@@ -7,8 +7,6 @@ import { createRevision } from '@/application/revision/create-revision';
 import { updateRevision } from '@/application/revision/update-revision';
 import { mergeTopics } from '@/application/topic/merge-topics';
 import { changeUserRole } from '@/application/user/change-user-role';
-import { registerUser } from '@/application/user/register-user';
-import { signInWithGoogle, verifyCredentials } from '@/application/user/sign-in';
 import { adminVerifyUser } from '@/application/verification/admin-verify-user';
 import { approveVerification } from '@/application/verification/approve-verification';
 import { requestVerification } from '@/application/verification/request-verification';
@@ -17,34 +15,6 @@ import { listArticlesForTable } from '@/db/article-repository';
 import { db, withTransaction } from '@/db/prisma';
 import { findResponseById } from '@/db/opinion-repository';
 import { createPublished, createUser, paragraph, race } from './fixtures';
-
-describe('accounts', () => {
-  const password = 'long enough password';
-
-  it('are found by address in any letter case, with the right password only', async () => {
-    const email = `Dana.${randomUUID()}@Example.com`;
-    await registerUser({ email, password, name: 'דנה' });
-
-    expect(await verifyCredentials(email.toLowerCase(), password)).toMatchObject({ name: 'דנה' });
-    expect(await verifyCredentials(email, `${password}!`)).toBeNull();
-    expect(await verifyCredentials('nobody@example.com', password)).toBeNull();
-    await expect(
-      registerUser({ email: email.toUpperCase(), password, name: 'דנה' }),
-    ).rejects.toMatchObject({ kind: 'CONFLICT' });
-  });
-
-  it('drop a password that was set before Google confirmed who owns the address', async () => {
-    const email = `${randomUUID()}@example.com`;
-    await registerUser({ email, password, name: 'מתחזה' });
-
-    const profile = { googleId: randomUUID(), email, name: 'דנה' };
-    expect(await signInWithGoogle({ ...profile, emailVerified: false })).toBe(false);
-    expect(await verifyCredentials(email, password)).not.toBeNull();
-
-    expect(await signInWithGoogle({ ...profile, emailVerified: true })).toBe(true);
-    expect(await verifyCredentials(email, password)).toBeNull();
-  });
-});
 
 describe('verification', () => {
   it('makes the user verified, can be revoked and granted again', async () => {

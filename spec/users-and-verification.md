@@ -15,15 +15,18 @@ Roles (hierarchical — each higher role inherits all permissions of the roles b
 - User (default)
 
 ### Role Assignment:
-- First Admin is manually assigned via direct DB update
+- The first Admin is the owner of the address in the `ADMIN_EMAIL` environment variable. Signing in with Google makes them a verified Admin when Google confirmed that address **and the system has no Admin**. Once there is an Admin, the variable has no effect, so a demoted Admin does not regain the role by signing in
+  - the change is recorded in the audit log as `FIRST_ADMIN_GRANTED`, with the user as the actor, and creates no UserVerification
+  - the address itself appears only in the environment, never in the code or the docs: the repository is public
 - Only Admin can assign or change user roles (grant, promote, or demote any role — including other Admins)
 - No other role has role-management capability
 - A role is given only to a verified user, and Admins cannot change their own role or verification
 
 ### Accounts:
 - Email addresses are compared without regard to letter case
-- A password has at least 8 characters and at most 72 bytes (the limit of bcrypt)
-- Google sign-in requires an address that Google has verified. If an account with this address exists, it is linked to Google, **its password is removed**, and sessions opened with that password end: whoever registered the address may not have been its owner
+- Google is the only way to sign in (current phase). There are no passwords and no registration page: the first sign-in creates the account
+- The displayed name is the one Google gave when the account was created. There is no way to change it yet
+- Google sign-in requires an address that Google has verified. If an account with this address exists, it is linked to Google
 - Role and status are read from the database on every request, never from the session token
 - Email addresses are shown to signed-in users only
 

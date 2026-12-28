@@ -1,7 +1,6 @@
-import bcrypt from 'bcryptjs';
 import { Client } from 'pg';
 import { prepareTestDatabase, testDatabaseUrl } from '../tests/support/test-database';
-import { PASSWORD, USERS } from './helpers';
+import { USERS } from './helpers';
 
 const VERSES = ['א', 'ב', 'ג'];
 
@@ -10,12 +9,11 @@ export default async function globalSetup() {
   const client = new Client({ connectionString: testDatabaseUrl() });
   await client.connect();
   try {
-    const password = await bcrypt.hash(PASSWORD, 4);
     for (const { email, name, role, status } of Object.values(USERS)) {
       await client.query(
-        `INSERT INTO "User" (id, email, name, password, role, status, "updatedAt")
-         VALUES ($1, $2, $3, $4, $5, $6, now())`,
-        [email, email, name, password, role, status],
+        `INSERT INTO "User" (id, email, name, role, status, "updatedAt")
+         VALUES ($1, $2, $3, $4, $5, now())`,
+        [email, email, name, role, status],
       );
     }
     for (const [index, verse] of VERSES.entries()) {

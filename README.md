@@ -28,6 +28,7 @@ SOURCES_ADMIN_SECRET="<a long random string>"
 AUTH_SECRET="<another long random string>"
 AUTH_GOOGLE_ID="<Google OAuth client id>"
 AUTH_GOOGLE_SECRET="<Google OAuth client secret>"
+ADMIN_EMAIL="<your Google address>"
 ```
 
 | Variable               | Purpose                                                                                          |
@@ -35,7 +36,8 @@ AUTH_GOOGLE_SECRET="<Google OAuth client secret>"
 | `DATABASE_URL`         | PostgreSQL connection string (Prisma).                                                           |
 | `SOURCES_ADMIN_SECRET` | Bearer token for `POST /api/sources`, the only way to load sources. Without it that endpoint returns 500. |
 | `AUTH_SECRET`          | Signs the Auth.js session cookies. Required: without it every page reports a server configuration error. |
-| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Google sign-in (an OAuth client with redirect URI `http://localhost:3000/api/auth/callback/google`). Email and password sign-in works without them. |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Google sign-in, the only way to sign in: an OAuth client with redirect URI `http://localhost:3000/api/auth/callback/google`. |
+| `ADMIN_EMAIL`          | Google address of the first admin. Signing in with it grants the role while the system has no admin. |
 
 3. Generate the Prisma client and run migrations:
 

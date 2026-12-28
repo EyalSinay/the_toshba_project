@@ -8,7 +8,8 @@ export default defineConfig({
     include: ['tests/integration/**/*.test.ts'],
     globalSetup: 'tests/integration/global-setup.ts',
     env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? '' },
-    // Every file creates its own users and articles, so files can share a database.
+    // The files share a database, and the first admin depends on who is already in it.
+    fileParallelism: false,
     testTimeout: 20_000,
   },
 });

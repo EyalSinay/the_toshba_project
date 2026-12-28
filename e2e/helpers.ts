@@ -1,6 +1,5 @@
 import { expect, test as base, type Browser, type Page } from '@playwright/test';
-
-export const PASSWORD = 'end-to-end password';
+import { sessionCookie } from '../tests/support/session';
 
 export const USERS = {
   author: user('author', 'דנה המחברת', 'User', 'VerifiedUser'),
@@ -35,16 +34,16 @@ function collectErrors(page: Page): string[] {
   return errors;
 }
 
-export async function login(page: Page, { email }: { email: string }) {
-  await page.goto('/login');
-  await page.getByLabel('אימייל').fill(email);
-  await page.getByLabel('סיסמה').fill(PASSWORD);
-  await page.getByRole('button', { name: 'התחברות', exact: true }).click();
-  await page.waitForURL((url) => url.pathname !== '/login');
+/** Opens the site as a user who is already signed in. */
+export async function login(page: Page, user: { email: string; name: string }) {
+  await page.goto('/articles');
+  const { origin } = new URL(page.url());
+  await page.context().addCookies([{ ...(await sessionCookie(user)), url: origin }]);
+  await page.reload();
 }
 
 /** A page of another user, beside the one the test already has. */
-export async function openAs(browser: Browser, as: { email: string }): Promise<Page> {
+export async function openAs(browser: Browser, as: { email: string; name: string }): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await login(page, as);
   return page;

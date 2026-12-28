@@ -54,7 +54,7 @@ Goal: Create **high-trust structured knowledge validated by the community**
 - PostgreSQL
 - Prisma
 - Zod
-- Auth.js (Email/Password + Google OAuth)
+- Auth.js (Google OAuth only)
 - TanStack Query
 - TipTap (editor)
 - Tailwind CSS
