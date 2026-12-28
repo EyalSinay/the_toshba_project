@@ -7,10 +7,17 @@ import type { JsonObject } from '@/domain/json';
  * JSONB, so it is checked before it is stored.
  */
 
+export interface ContentMark {
+  type: string;
+  attrs?: JsonObject;
+}
+
 export interface ContentNode {
   type?: string;
   attrs?: JsonObject;
   content?: ContentNode[];
+  text?: string;
+  marks?: ContentMark[];
 }
 
 const MAX_NODES = 50_000;
