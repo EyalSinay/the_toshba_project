@@ -75,3 +75,5 @@ npx playwright install chromium   # once
 npm run build
 npm run test:e2e
 ```
+
+GitHub Actions runs all of these, and the build, on every pull request and on every push to `main` ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). It uses a temporary PostgreSQL database and needs no secrets.
