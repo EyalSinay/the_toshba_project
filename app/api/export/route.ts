@@ -3,8 +3,8 @@ import { exportChanges } from '@/application/export/export-changes';
 import { badRequest } from '@/domain/errors';
 import { apiSuccess } from '@/lib/api-error';
 import { parseQueryParam, route } from '@/lib/api-handler';
-import { getCurrentUser } from '@/lib/auth-utils';
 import { decodeExportCursor, encodeExportCursor } from '@/lib/export-cursor';
+import { getExportViewerId } from '@/lib/export-viewer';
 import { siteUrl } from '@/lib/site-url';
 
 const timeSchema = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
@@ -24,10 +24,9 @@ export const GET = route(async ({ request }) => {
         after: null,
       };
 
-  const viewer = await getCurrentUser();
   const result = await exportChanges({
     ...range,
-    viewerId: viewer?.id ?? null,
+    viewerId: await getExportViewerId(request),
     siteUrl: siteUrl(request),
   });
   const response = apiSuccess({

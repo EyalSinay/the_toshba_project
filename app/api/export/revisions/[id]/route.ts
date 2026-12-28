@@ -6,14 +6,14 @@ import {
 } from '@/application/export/export-revision';
 import { badRequest } from '@/domain/errors';
 import { parseQueryParam, route } from '@/lib/api-handler';
-import { getCurrentUser } from '@/lib/auth-utils';
+import { getExportViewerId } from '@/lib/export-viewer';
 import { siteUrl } from '@/lib/site-url';
 
 export const GET = route<{ id: string }>(async ({ request, params }) => {
   const format = parseQueryParam(request.nextUrl, 'format', z.enum(['markdown', 'json']));
   if (!format) throw badRequest('יש לציין format=markdown או format=json');
 
-  const viewerId = (await getCurrentUser())?.id ?? null;
+  const viewerId = await getExportViewerId(request);
   const [body, contentType] =
     format === 'markdown'
       ? [

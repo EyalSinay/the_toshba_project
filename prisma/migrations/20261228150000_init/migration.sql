@@ -290,6 +290,23 @@ CREATE TABLE "Notification" (
 );
 
 -- CreateTable
+CREATE TABLE "AccessToken" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "tokenHash" TEXT,
+    "codeHash" TEXT,
+    "codeChallenge" TEXT,
+    "codeExpiresAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastUsedAt" TIMESTAMP(3),
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "revokedAt" TIMESTAMP(3),
+
+    CONSTRAINT "AccessToken_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "Dataset" (
     "id" TEXT NOT NULL,
 
@@ -471,6 +488,15 @@ CREATE INDEX "Notification_userId_createdAt_idx" ON "Notification"("userId", "cr
 CREATE INDEX "Notification_entityType_entityId_idx" ON "Notification"("entityType", "entityId");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "AccessToken_tokenHash_key" ON "AccessToken"("tokenHash");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "AccessToken_codeHash_key" ON "AccessToken"("codeHash");
+
+-- CreateIndex
+CREATE INDEX "AccessToken_userId_idx" ON "AccessToken"("userId");
+
+-- CreateIndex
 CREATE INDEX "ExportChange_changedAt_idx" ON "ExportChange"("changedAt");
 
 -- AddForeignKey
@@ -574,6 +600,9 @@ ALTER TABLE "TableView" ADD CONSTRAINT "TableView_userSettingsId_fkey" FOREIGN K
 
 -- AddForeignKey
 ALTER TABLE "Notification" ADD CONSTRAINT "Notification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AccessToken" ADD CONSTRAINT "AccessToken_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 
 -- Prisma can't describe the indexes below in the schema, so `prisma migrate dev`

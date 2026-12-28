@@ -84,6 +84,7 @@ model User {
   minorChangeRequestsMade     MinorChangeRequest[]   @relation("MinorChangeRequester")
   minorChangeRequestsReviewed MinorChangeRequest[]   @relation("MinorChangeReviewer")
   settings                    UserSettings?
+  accessTokens                AccessToken[]
 
   @@index([status])
   @@index([role])
@@ -475,6 +476,29 @@ model Notification {
   @@index([userId, read])
   @@index([userId, createdAt])
   @@index([entityType, entityId])
+}
+
+// ─── AccessToken ─────────────────────────────────────────
+
+/// Lets a program on the user's computer read the export in their name. Until
+/// the program collects it, the row holds the hash of a one-time code instead.
+/// Neither the code nor the token itself is ever stored.
+model AccessToken {
+  id            String    @id @default(cuid())
+  userId        String
+  name          String
+  tokenHash     String?   @unique
+  codeHash      String?   @unique
+  codeChallenge String?
+  codeExpiresAt DateTime?
+  createdAt     DateTime  @default(now())
+  lastUsedAt    DateTime?
+  expiresAt     DateTime
+  revokedAt     DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // ─── Dataset ─────────────────────────────────────────────

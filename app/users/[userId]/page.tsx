@@ -77,6 +77,14 @@ export default async function UserProfilePage({ params }: UserProfilePageProps) 
           </Link>
         )}
 
+        {isOwnProfile && (
+          <p>
+            <Link href="/access-tokens" className="link">
+              מחשבים מחוברים
+            </Link>
+          </p>
+        )}
+
         {shownRequests.length > 0 && (
           <section>
             <h2 className="mb-3 text-lg font-semibold">בקשות האימות שלי</h2>
