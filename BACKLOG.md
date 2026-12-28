@@ -40,7 +40,7 @@
 - [x] `db/user-repository.ts` (`findByEmail`): הוסר החיפוש הכפול של כתובות אימייל ישנות.
 - [x] `domain/print-list/settings.ts`: השדה `includeExplanations` לא עושה כלום. להסיר אותו, ולעדכן את `spec/print-lists.md`.
 - [x] `prisma/schema.prisma`: ההערה על אינדקסי GIN מפנה למיגרציה `20260520140000`, שלא קיימת.
-- [ ] לאחד את 9 המיגרציות לאחת, כי חלקן מעבירות נתונים ישנים. מחייב אתחול של ה-DB. לשמר את מה ש-Prisma לא יוצרת מה-schema: שלושת אינדקסי ה-GIN והאינדקס הייחודי החלקי על הצעות פעילות.
+- [x] המיגרציות אוחדו לאחת, כולל מה ש-Prisma לא יוצרת מה-schema: שלושת אינדקסי ה-GIN והאינדקס הייחודי החלקי על הצעות פעילות.
 - [x] `lib/__tests__/test-helpers.ts`: קובץ שאף אחד לא משתמש בו.
 - [x] `package.json`: נוסף `@tiptap/core`, שהקוד מייבא. הוסר `@types/bcryptjs`, כי `bcryptjs` כולל טיפוסים משלו.
 - [x] `.gitignore`: להוסיף את `sefaria_jewish_library.log`, ששרת ה-MCP של Sefaria יוצר בשורש הפרויקט.

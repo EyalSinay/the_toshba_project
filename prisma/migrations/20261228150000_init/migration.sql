@@ -1,3 +1,6 @@
+-- CreateSchema
+CREATE SCHEMA IF NOT EXISTS "public";
+
 -- CreateEnum
 CREATE TYPE "UserStatus" AS ENUM ('PendingVerification', 'VerifiedUser');
 
@@ -5,7 +8,7 @@ CREATE TYPE "UserStatus" AS ENUM ('PendingVerification', 'VerifiedUser');
 CREATE TYPE "UserRole" AS ENUM ('User', 'Admin', 'Moderator', 'Senior');
 
 -- CreateEnum
-CREATE TYPE "RevisionStatus" AS ENUM ('Draft', 'Pending', 'Approved', 'Rejected');
+CREATE TYPE "RevisionStatus" AS ENUM ('Draft', 'Pending', 'Approved', 'Rejected', 'Obsolete');
 
 -- CreateEnum
 CREATE TYPE "ImageStatus" AS ENUM ('PendingApproval', 'Approved', 'Rejected');
@@ -16,11 +19,13 @@ CREATE TYPE "ClusterVisibility" AS ENUM ('Private', 'Shared', 'Public');
 -- CreateEnum
 CREATE TYPE "VerificationRequestStatus" AS ENUM ('Pending', 'Approved', 'Rejected');
 
+-- CreateEnum
+CREATE TYPE "MinorChangeRequestStatus" AS ENUM ('Pending', 'Approved', 'Rejected');
+
 -- CreateTable
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,
     "email" TEXT NOT NULL,
-    "password" TEXT,
     "name" TEXT NOT NULL,
     "googleId" TEXT,
     "status" "UserStatus" NOT NULL DEFAULT 'PendingVerification',
@@ -52,6 +57,9 @@ CREATE TABLE "Article" (
     "snapshotId" TEXT,
     "createdByUserId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "minBookIndex" INTEGER,
+    "minStartSourceIndex" INTEGER,
 
     CONSTRAINT "Article_pkey" PRIMARY KEY ("id")
 );
@@ -77,7 +85,8 @@ CREATE TABLE "Source" (
     "book" TEXT NOT NULL,
     "label" TEXT NOT NULL,
     "path" TEXT NOT NULL,
-    "index" INTEGER NOT NULL,
+    "bookIndex" INTEGER NOT NULL,
+    "sourceIndex" INTEGER NOT NULL,
 
     CONSTRAINT "Source_pkey" PRIMARY KEY ("id")
 );
@@ -157,12 +166,25 @@ CREATE TABLE "OpinionClusterAccess" (
 CREATE TABLE "OpinionResponse" (
     "id" TEXT NOT NULL,
     "clusterId" TEXT NOT NULL,
-    "revisionId" TEXT NOT NULL,
+    "articleId" TEXT NOT NULL,
+    "savedAtRevisionId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
-    "content" TEXT NOT NULL,
+    "published" BOOLEAN NOT NULL DEFAULT false,
+    "content" JSONB NOT NULL DEFAULT '{}',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "OpinionResponse_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "OpinionAgreement" (
+    "id" TEXT NOT NULL,
+    "responseId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "OpinionAgreement_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -198,6 +220,24 @@ CREATE TABLE "UserVerification" (
 );
 
 -- CreateTable
+CREATE TABLE "MinorChangeRequest" (
+    "id" TEXT NOT NULL,
+    "revisionId" TEXT NOT NULL,
+    "requestingUserId" TEXT NOT NULL,
+    "message" TEXT,
+    "title" TEXT,
+    "content" JSONB,
+    "snapshotData" JSONB,
+    "status" "MinorChangeRequestStatus" NOT NULL DEFAULT 'Pending',
+    "reviewedByUserId" TEXT,
+    "reviewNote" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "MinorChangeRequest_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "AuditLog" (
     "id" TEXT NOT NULL,
     "action" TEXT NOT NULL,
@@ -208,6 +248,28 @@ CREATE TABLE "AuditLog" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "AuditLog_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "UserSettings" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "activeTableViewId" TEXT,
+
+    CONSTRAINT "UserSettings_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "TableView" (
+    "id" TEXT NOT NULL,
+    "userSettingsId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "scope" TEXT NOT NULL,
+    "config" JSONB NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "TableView_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -252,6 +314,12 @@ CREATE INDEX "Article_createdByUserId_idx" ON "Article"("createdByUserId");
 CREATE INDEX "Article_createdAt_idx" ON "Article"("createdAt");
 
 -- CreateIndex
+CREATE INDEX "Article_updatedAt_idx" ON "Article"("updatedAt");
+
+-- CreateIndex
+CREATE INDEX "Article_minBookIndex_minStartSourceIndex_idx" ON "Article"("minBookIndex", "minStartSourceIndex");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "ArticleRevision_snapshotId_key" ON "ArticleRevision"("snapshotId");
 
 -- CreateIndex
@@ -273,7 +341,7 @@ CREATE INDEX "ArticleRevision_articleId_status_idx" ON "ArticleRevision"("articl
 CREATE INDEX "Source_book_idx" ON "Source"("book");
 
 -- CreateIndex
-CREATE INDEX "Source_index_idx" ON "Source"("index");
+CREATE INDEX "Source_bookIndex_sourceIndex_idx" ON "Source"("bookIndex", "sourceIndex");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Topic_text_key" ON "Topic"("text");
@@ -315,10 +383,19 @@ CREATE UNIQUE INDEX "OpinionClusterAccess_clusterId_userId_key" ON "OpinionClust
 CREATE INDEX "OpinionResponse_clusterId_idx" ON "OpinionResponse"("clusterId");
 
 -- CreateIndex
-CREATE INDEX "OpinionResponse_revisionId_idx" ON "OpinionResponse"("revisionId");
+CREATE INDEX "OpinionResponse_articleId_idx" ON "OpinionResponse"("articleId");
+
+-- CreateIndex
+CREATE INDEX "OpinionResponse_savedAtRevisionId_idx" ON "OpinionResponse"("savedAtRevisionId");
 
 -- CreateIndex
 CREATE INDEX "OpinionResponse_userId_idx" ON "OpinionResponse"("userId");
+
+-- CreateIndex
+CREATE INDEX "OpinionAgreement_userId_idx" ON "OpinionAgreement"("userId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "OpinionAgreement_responseId_userId_key" ON "OpinionAgreement"("responseId", "userId");
 
 -- CreateIndex
 CREATE INDEX "PrintList_userId_idx" ON "PrintList"("userId");
@@ -339,6 +416,15 @@ CREATE INDEX "UserVerification_verifiedUserId_idx" ON "UserVerification"("verifi
 CREATE INDEX "UserVerification_verifiedByUserId_idx" ON "UserVerification"("verifiedByUserId");
 
 -- CreateIndex
+CREATE INDEX "MinorChangeRequest_revisionId_status_idx" ON "MinorChangeRequest"("revisionId", "status");
+
+-- CreateIndex
+CREATE INDEX "MinorChangeRequest_status_idx" ON "MinorChangeRequest"("status");
+
+-- CreateIndex
+CREATE INDEX "MinorChangeRequest_requestingUserId_idx" ON "MinorChangeRequest"("requestingUserId");
+
+-- CreateIndex
 CREATE INDEX "AuditLog_entityType_entityId_idx" ON "AuditLog"("entityType", "entityId");
 
 -- CreateIndex
@@ -349,6 +435,12 @@ CREATE INDEX "AuditLog_action_idx" ON "AuditLog"("action");
 
 -- CreateIndex
 CREATE INDEX "AuditLog_createdAt_idx" ON "AuditLog"("createdAt");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "UserSettings_userId_key" ON "UserSettings"("userId");
+
+-- CreateIndex
+CREATE INDEX "TableView_userSettingsId_scope_idx" ON "TableView"("userSettingsId", "scope");
 
 -- CreateIndex
 CREATE INDEX "Notification_userId_read_idx" ON "Notification"("userId", "read");
@@ -408,10 +500,19 @@ ALTER TABLE "OpinionClusterAccess" ADD CONSTRAINT "OpinionClusterAccess_userId_f
 ALTER TABLE "OpinionResponse" ADD CONSTRAINT "OpinionResponse_clusterId_fkey" FOREIGN KEY ("clusterId") REFERENCES "OpinionCluster"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "OpinionResponse" ADD CONSTRAINT "OpinionResponse_revisionId_fkey" FOREIGN KEY ("revisionId") REFERENCES "ArticleRevision"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "OpinionResponse" ADD CONSTRAINT "OpinionResponse_articleId_fkey" FOREIGN KEY ("articleId") REFERENCES "Article"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OpinionResponse" ADD CONSTRAINT "OpinionResponse_savedAtRevisionId_fkey" FOREIGN KEY ("savedAtRevisionId") REFERENCES "ArticleRevision"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "OpinionResponse" ADD CONSTRAINT "OpinionResponse_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OpinionAgreement" ADD CONSTRAINT "OpinionAgreement_responseId_fkey" FOREIGN KEY ("responseId") REFERENCES "OpinionResponse"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OpinionAgreement" ADD CONSTRAINT "OpinionAgreement_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "PrintList" ADD CONSTRAINT "PrintList_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -429,7 +530,43 @@ ALTER TABLE "UserVerification" ADD CONSTRAINT "UserVerification_verifiedUserId_f
 ALTER TABLE "UserVerification" ADD CONSTRAINT "UserVerification_verifiedByUserId_fkey" FOREIGN KEY ("verifiedByUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "MinorChangeRequest" ADD CONSTRAINT "MinorChangeRequest_revisionId_fkey" FOREIGN KEY ("revisionId") REFERENCES "ArticleRevision"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "MinorChangeRequest" ADD CONSTRAINT "MinorChangeRequest_requestingUserId_fkey" FOREIGN KEY ("requestingUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "MinorChangeRequest" ADD CONSTRAINT "MinorChangeRequest_reviewedByUserId_fkey" FOREIGN KEY ("reviewedByUserId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "AuditLog" ADD CONSTRAINT "AuditLog_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "UserSettings" ADD CONSTRAINT "UserSettings_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "UserSettings" ADD CONSTRAINT "UserSettings_activeTableViewId_fkey" FOREIGN KEY ("activeTableViewId") REFERENCES "TableView"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "TableView" ADD CONSTRAINT "TableView_userSettingsId_fkey" FOREIGN KEY ("userSettingsId") REFERENCES "UserSettings"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "Notification" ADD CONSTRAINT "Notification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+
+-- Prisma can't describe the indexes below in the schema, so `prisma migrate dev`
+-- may offer to drop them. Remove such lines from a new migration.
+
+-- For filtering articles by what their snapshot holds (@>, @@ and @?).
+CREATE INDEX "ArticleSnapshot_sourcesSnapshot_gin"
+  ON "ArticleSnapshot" USING GIN ("sourcesSnapshot" jsonb_path_ops);
+CREATE INDEX "ArticleSnapshot_topicsSnapshot_gin"
+  ON "ArticleSnapshot" USING GIN ("topicsSnapshot" jsonb_path_ops);
+CREATE INDEX "ArticleSnapshot_sagesSnapshot_gin"
+  ON "ArticleSnapshot" USING GIN ("sagesSnapshot" jsonb_path_ops);
+
+-- One active revision per user per article. Drafts of new articles have no
+-- article yet, so they are not limited.
+CREATE UNIQUE INDEX "ArticleRevision_active_per_user_per_article_unique"
+  ON "ArticleRevision" ("articleId", "createdByUserId")
+  WHERE "status" IN ('Draft', 'Pending') AND "articleId" IS NOT NULL;

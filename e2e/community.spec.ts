@@ -175,7 +175,8 @@ test('verification is asked for, granted and announced', async ({ page, browser 
   await verifier.goto('/verification-requests');
   await verifier.getByRole('link', { name: new RegExp(USERS.newcomer.name) }).click();
   await verifier.getByRole('button', { name: 'אשר', exact: true }).click();
-  await expect(verifier.getByRole('button', { name: 'אשר', exact: true })).toBeHidden();
+  // The button changes its text while it waits, but the page moves on only once it's approved.
+  await expect(verifier).toHaveURL('/verification-requests');
 
   await page.goto('/notifications');
   await expect(page.getByText('בקשת האימות שלך אושרה')).toBeVisible();
